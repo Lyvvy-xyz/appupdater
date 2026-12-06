@@ -317,6 +317,8 @@ window.__errors = [];
   Invoke-Flow 'NIST vulnerability check setting' {
     Invoke-Click '.nav-btn[data-go=worker]'
     Wait-Js "window.__msgs.indexOf('settings-data') >= 0"
+    Assert (-not (Test-Shown '#tgl-nvd')) 'Settings open on Connections'
+    Invoke-Click '[data-set-seg=checks]'
     Assert (Test-Shown '#tgl-nvd') 'Settings show the NIST vulnerability check toggle'
     Assert (-not (Eval-Js "document.getElementById('tgl-nvd').classList.contains('on')")) 'The NIST vulnerability check is off by default'
     Eval-Js "window.__msgs = []" | Out-Null
@@ -341,6 +343,7 @@ window.__errors = [];
     Invoke-Click '.nav-btn[data-go=worker]'
     Wait-Js "window.__msgs.indexOf('epm-state') >= 0"
     Assert ((Get-Text '#epm-status-t') -eq 'Not set up') 'Release checks show as not set up'
+    Assert ((Get-Text '#cf-pill') -eq 'Next' -and (Get-Text '#epm-pill') -eq 'Not set up') 'Connections mark Cloudflare as the next one to set up'
     Assert (Eval-Js "document.getElementById('epm-add').hidden") 'Apps can only be watched once checks are set up'
     Invoke-Click '#epm-setup'
     Wait-Js "!document.getElementById('ui-dlg').hidden"
@@ -363,7 +366,7 @@ window.__errors = [];
     Invoke-Click '.nav-btn[data-go=worker]'
     Wait-Js "document.getElementById('btn-worker-connect').getClientRects().length > 0"
     Assert (-not (Test-Shown '#worker-on')) 'A PC without a worker shows no worker actions'
-    Assert ((Get-Text '#worker-off') -like '*report back*') 'Settings explains what a worker gives you'
+    Assert ((Get-Text '#worker-connect-card') -like '*which version they run*') 'Settings explains what a worker gives you'
     Invoke-Click '#btn-worker-connect'
     Wait-Js "!document.getElementById('ui-dlg').hidden"
     Assert ((Get-Text '#ui-dlg-sub') -eq 'Step 1 of 4') 'Connect opens the in-app walkthrough'
@@ -400,6 +403,8 @@ window.__errors = [];
   }
 
   Invoke-Flow 'In-app dialogs' {
+    Invoke-Click '.nav-btn[data-go=worker]'
+    Invoke-Click '[data-set-seg=pc]'
     Invoke-Click '#btn-export-recovery'
     Wait-Js "!!document.getElementById('ui-f-pass')"
     Write-Field '#ui-f-pass' 'abcdefgh'; Write-Field '#ui-f-again' 'abcdefgx'
@@ -627,6 +632,7 @@ window.__errors = [];
 
     Invoke-Flow 'Online lookups and NIST check' {
       Invoke-Click '.nav-btn[data-go=worker]'
+      Invoke-Click '[data-set-seg=checks]'
       Set-Toggle '#tgl-release-check' $true
       Set-Toggle '#tgl-nvd' $true
       Save-Shot 'settings-online-lookups-on'
@@ -640,6 +646,7 @@ window.__errors = [];
       # Either row proves the setting reached the build: NIST answered, or it was unreachable.
       $nvdRow = [string](Eval-Js "Array.from(document.querySelectorAll('#done-sheet .srow')).map(function (r) { return r.querySelector('.sk').textContent + ': ' + r.querySelector('.sv').textContent; }).filter(function (t) { return /^Check: .*NVD/.test(t); }).join(' | ')")
       Assert ($nvdRow -ne '') "Done sheet has an NVD check row$(if ($nvdRow) { ': ' + $nvdRow })"
+      Assert ((Get-Text '#done-sheet') -match 'Installer SHA-256[0-9A-F]{64}') 'Done sheet shows the installer SHA-256'
       Save-Shot 'done-nvd-check' '#done-sheet'
     }
 
@@ -683,6 +690,7 @@ window.__errors = [];
 
     Invoke-Flow 'Online lookups off' {
       Invoke-Click '.nav-btn[data-go=worker]'
+      Invoke-Click '[data-set-seg=checks]'
       Set-Toggle '#tgl-nvd' $false
       Set-Toggle '#tgl-release-check' $false
     }

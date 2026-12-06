@@ -213,6 +213,7 @@ body.colorblind-safe .toast.err b i{border-radius:1px}
 .fleet .mono{font-family:var(--font-m);font-size:11px;color:var(--dim)}
 .badge{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:10.5px;font-family:var(--font-m);padding:3px 10px;border-radius:20px;border:1px solid}
 .badge.ok{color:var(--ok);border-color:var(--ok-tint-bd);background:var(--ok-tint-bg)}
+.badge.bad{color:var(--bad);border-color:var(--bad)}
 .badge.wn{color:var(--warn);border-color:var(--warn-tint-bd);background:var(--warn-tint-bg)}
 .badge i{width:5px;height:5px;border-radius:50%;background:currentColor}
 
@@ -251,6 +252,7 @@ body.colorblind-safe .toast.err b i{border-radius:1px}
 .sheet .sk{color:var(--faint);width:110px;flex-shrink:0;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
 .sheet .sv{color:var(--ink);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sheet .sv.wrap{white-space:normal;line-height:1.45}
+.sheet .sv.hash{font:11px var(--font-m);white-space:normal;word-break:break-all}
 .copybtn{color:var(--faint);padding:4px;border-radius:5px;transition:all .15s var(--ease);flex-shrink:0}
 .copybtn:hover{color:var(--signal);background:rgba(var(--signal-rgb),.1)}
 .copybtn svg{width:13px;height:13px;display:block}
@@ -468,6 +470,29 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
 #screen-worker .tglrow{padding:10px 0;border-top:0;border-bottom:1px solid var(--rule)}
 #screen-worker .tglrow small{display:block;color:var(--faint);font-size:12px;margin-top:2px;max-width:520px}
 #screen-worker .tglrow b{font-weight:500}
+.set-lay{display:grid;grid-template-columns:210px minmax(0,1fr);gap:28px;max-width:1100px}
+.set-nav{display:flex;flex-direction:column;gap:4px;position:sticky;top:0;align-self:start}
+.set-nav button{display:flex;align-items:center;gap:10px;text-align:left;background:none;border:1px solid transparent;border-radius:var(--r);padding:9px 12px;color:var(--ink);font:inherit;font-weight:500;cursor:pointer}
+.set-nav button small{display:block;font-weight:400;font-size:11.5px;color:var(--faint)}
+.set-nav button[aria-current=true]{background:var(--panel);border-color:var(--edge-hi)}
+.set-nav button:hover{background:var(--panel)}
+.sdot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--edge-hi)}.sdot.ok{background:var(--ok)}.sdot.wn{background:var(--warn)}
+.set-lead{color:var(--dim);margin:0 0 14px}
+.ccard{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:14px 16px;margin-bottom:12px;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:4px 14px;align-items:start}
+.ccard.next{border-color:var(--signal);box-shadow:0 0 0 3px rgba(var(--signal-rgb),.16)}
+.ccard h3{margin:3px 0 2px;font-size:15px}
+.ccard>.cline,.ccard>.cdep,.ccard>.cmore,.ccard>.tglrow{grid-column:2/-1}
+.cline{display:block;margin:0;color:var(--dim);font-size:12.5px}.cdep{margin:0;color:var(--warn);font-size:12.5px}
+.cnum{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:600 12px var(--font-m);border:2px solid var(--edge-hi);color:var(--dim)}
+.cnum.ok{border-color:var(--ok);background:var(--ok);color:var(--on-accent)}
+.cacts{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.cpill{font:500 11px var(--font-m);padding:2px 10px;border-radius:20px;border:1px solid var(--edge-hi);color:var(--dim);white-space:nowrap}
+.cpill.ok{color:var(--ok);border-color:var(--ok)}.cpill.wn{color:var(--warn);border-color:var(--warn)}
+.cmore{margin-top:8px;border-top:1px solid var(--edge);padding-top:8px}.cmore>summary{cursor:pointer;color:var(--dim);font-size:12.5px}
+.sbox{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:4px 16px;margin-bottom:12px}
+.sbox h3{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin:12px 0 2px}
+#screen-worker .sbox .tglrow:last-child{border-bottom:0}
+@media (max-width:900px){.set-lay{grid-template-columns:1fr}.set-nav{flex-direction:row;overflow-x:auto;position:static}.set-nav button small{display:none}.ccard{grid-template-columns:30px minmax(0,1fr)}.cacts{grid-column:1/-1;justify-content:flex-start}}
 .grid td.dayrow{height:30px;font:500 11px var(--font-m);color:var(--dim);background:var(--panel-2);letter-spacing:.02em}
 .phead .field,.srow2 .field,.pf-ctx .field{padding-top:0;padding-bottom:0;line-height:28px}
 .dlg{width:min(760px,92vw);max-height:86vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--edge-hi);border-radius:10px;box-shadow:0 24px 60px rgba(0,0,0,.6)}
@@ -505,7 +530,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
 .sw{position:relative;overflow:hidden;margin-top:6px;border-top:1px solid var(--edge)}
 .sw-in{position:absolute;left:0;top:0;width:948px;height:280px;transform-origin:0 0;--sw-gh:#4ade9b;--sw-az:#f0a35e}
 .sw-line{position:absolute;border-radius:3px;background:var(--signal)}.sw-line.gh{background:var(--sw-gh)}.sw-line.az{background:var(--sw-az)}
-.sw-line.off,.sw-tag.off,.sw-stop.off{opacity:.32}.sw-line.dim,.sw-stop.dim{opacity:.3}
+.sw-line.dim,.sw-stop.dim{opacity:.3}
 .sw-dash{position:absolute;height:0;border-top:3px dashed var(--edge-hi)}.sw-note{position:absolute;font-size:10.5px;color:var(--faint)}
 .sw-tag{position:absolute;font:10.5px var(--font-m)}.sw-tag.gh{color:var(--sw-gh)}.sw-tag.az{color:var(--sw-az)}
 .sw-stop{position:absolute;width:20px;display:flex;flex-direction:column;align-items:center}
@@ -1019,100 +1044,110 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
         <div class="page">
           <div class="phead"><h2>Settings</h2><span class="pmeta">changes save as you make them</span><span id="settings-saved-flash" class="pmeta" style="color:var(--ok);opacity:0;transition:opacity .3s">Saved</span>
             <span class="grow"></span><span class="pmeta" id="settings-version">&nbsp;</span></div>
-          <div class="cols2">
+          <div class="set-lay">
+            <nav class="set-nav" aria-label="Settings sections">
+              <button data-set-seg="conn" aria-current="true"><span class="sdot" id="set-conn-dot"></span><span>Connections<small>Cloudflare, Intune, checks</small></span></button>
+              <button data-set-seg="checks"><span class="sdot"></span><span>Build checks<small>Online lookups, NIST</small></span></button>
+              <button data-set-seg="pc"><span class="sdot"></span><span>This PC<small>Defaults, folders, backup</small></span></button>
+              <button data-set-seg="look"><span class="sdot"></span><span>Look &amp; guide<small>Display, Home cards, tour</small></span></button>
+            </nav>
             <div>
-              <div class="bsec" id="worker-connect-card">
-                <div class="bsec-h"><span class="bsec-n">01</span><span class="bsec-t">Cloudflare worker</span><span class="bsec-rule"></span></div>
-                <div class="srow2"><span class="k">Status</span><span id="worker-status">Loading&hellip;</span></div>
-                <div id="worker-off">
-                  <p class="bnote" style="margin:6px 0 2px">A Cloudflare worker (the free plan is enough) is how the devices you deploy to report back:</p>
-                <ul class="wk-value">
-                  <li>See which version each device has, and which installs failed</li>
-                  <li>Self-updating apps check it for new versions</li>
-                  <li>A password-protected status page you can open from anywhere</li>
-                  <li>Vendor release checks for EPM report their results through it</li>
-                </ul>
-                  <p class="bnote" style="margin:0 0 8px">Building and testing packages works without it.</p>
-                  <button class="btn primary sm" id="btn-worker-connect">Connect to Cloudflare&hellip;</button>
+              <div data-set-panel="conn">
+                <p class="set-lead">Connect these in order. Building and testing packages works without any of them.</p>
+                <div class="ccard" id="worker-connect-card">
+                  <span class="cnum" id="cf-num">1</span>
+                  <div><h3>Cloudflare worker</h3><div id="worker-status">Loading&hellip;</div></div>
+                  <div class="cacts"><span class="cpill" id="cf-pill"></span><button class="linkbtn" data-help="connecting">Help &#8599;</button>
+                    <span id="worker-off"><button class="btn sm" id="btn-worker-connect">Set up&hellip;</button></span></div>
+                  <p class="cline" id="cf-line">Devices report which version they run and which installs failed; self-updating apps get new versions from it; a password-protected status page.</p>
+                  <details class="cmore" id="worker-on" hidden><summary>Details</summary>
+                    <div class="tglrow"><div><b>Status page</b><small>Password-protected, opens in your browser</small></div><button class="btn sm" id="btn-open-status">Open</button></div>
+                    <div id="worker-acts"></div>
+                  </details>
                 </div>
-                <div id="worker-on" hidden>
-                  <div class="srow2"><span class="k"></span><button class="btn sm" id="btn-open-status">Open status page</button></div>
-                  <div id="worker-acts"></div>
+                <div class="ccard" id="intune-section">
+                  <span class="cnum" id="intune-num">2</span>
+                  <div><h3>Intune for EPM</h3><b id="intune-set-t" hidden>Not connected</b><small class="cline" id="intune-set-s">Needs EPM licensed in the tenant and an Intune Administrator or Endpoint Security Manager account.</small></div>
+                  <div class="cacts"><span class="cpill" id="intune-pill"></span><button class="linkbtn" data-help="add-to-intune">Help &#8599;</button>
+                    <button class="btn sm" id="intune-set-open" hidden>Open EPM</button><button class="btn sm" id="intune-set-out" hidden>Sign out</button><button class="btn sm" id="intune-set-connect">Set up&hellip;</button></div>
+                  <p class="cline">Shows which versions your EPM policies already allow, and can add new ones. Nothing is installed in your tenant.</p>
+                  <details class="cmore"><summary>Details</summary>
+                    <div class="tglrow"><div><b>Let AppUpdater add rules to Intune</b><small>Adds each verified version to the app&rsquo;s EPM policy when you choose Add to Intune, and checks it by reading the policy back. Sign-in then also asks to change device configuration policies.</small></div><button class="tgl" id="tgl-intune-write" aria-label="Let AppUpdater add rules to Intune"></button></div>
+                  </details>
                 </div>
-              </div>
-              <div class="bsec">
-                <div class="bsec-h"><span class="bsec-n">02</span><span class="bsec-t">Online lookups</span><span class="bsec-rule"></span></div>
-                <div class="tglrow"><div><b>Online lookups</b><small>New releases on GitHub, installer switches from Microsoft's winget catalogue and CISA's list of actively exploited vulnerabilities. Off = no outbound call is ever made. Recommended off for air-gapped machines.</small></div><button class="tgl on" id="tgl-release-check"></button></div>
-                <div class="tglrow"><div><b>NIST vulnerability check</b><small>Before each build, asks NIST's National Vulnerability Database which CVEs affect the exact version being packaged. Sends the app's name and version to NIST. Warnings only; needs online lookups.</small></div><button class="tgl" id="tgl-nvd"></button></div>
-              </div>
-              <div class="bsec">
-                <div class="bsec-h"><span class="bsec-n">03</span><span class="bsec-t">Defaults</span><span class="bsec-rule"></span></div>
-                <div class="srow2"><label class="k" for="f-orgname-settings">Organisation</label>
-                  <div><select class="field" id="f-orgname-settings" style="max-width:320px;height:30px"><option value="">Not set</option></select>
-                    <div id="f-orgname-not-set-hint" style="display:none;margin-top:6px"><span class="bnote">Used when a build has no client profile. </span><button type="button" class="linkbtn" id="f-orgname-guide-btn">Set up a client profile</button></div></div></div>
-              </div>
-              <div class="bsec">
-                <div class="bsec-h"><span class="bsec-n">04</span><span class="bsec-t">Display</span><span class="bsec-rule"></span></div>
-                <div class="tglrow"><div><b>Reduce motion</b><small>Disables window/page animations and transitions app-wide. Off by default.</small></div><button class="tgl" id="tgl-reduce-motion"></button></div>
-                <div class="tglrow"><div><b>High contrast</b><small>Stronger edges and text contrast throughout the app. Off by default.</small></div><button class="tgl" id="tgl-high-contrast"></button></div>
-                <div class="tglrow"><div><b>Colour-blind safe palette</b><small>Swaps status colours (green/amber/red) for a palette distinguishable across all common colour vision types, plus icon shapes so status is never colour-only. Off by default.</small></div><button class="tgl" id="tgl-colorblind"></button></div>
-              </div>
-            </div>
-            <div>
-              <div class="bsec">
-                <div class="bsec-h"><span class="bsec-n">05</span><span class="bsec-t">Home screen &amp; guide</span><span class="bsec-rule"></span></div>
-                <div class="tglrow"><div><b>Show Cloudflare connection promo</b><small>The "Not connected to Cloudflare" card on Home and the fleet empty-state tip. Off if you dismissed it, or if you're offline-only by design.</small></div><button class="tgl on" id="tgl-cf-advert"></button></div>
-                <div class="tglrow"><div><b>Show getting-started checklist</b><small>The "A few things to try" card on Home. Off if you dismissed it or it's not needed anymore.</small></div><button class="tgl on" id="tgl-getting-started"></button></div>
-                <div class="tglrow"><div><b>Show Fleet and Settings in the sidebar</b><small>Brings them back if they were hidden during the tour.</small></div><button class="tgl on" id="tgl-cf-nav"></button></div>
-                <div class="tglrow"><div><b>Guided tour</b><small>Walks through each screen and what it does.</small></div><button class="btn sm" id="settings-replay-tour">Replay</button></div>
-                <div class="tglrow"><div><b>Reset for first launch</b><small>Clears the first-launch flags. Reopen AppUpdater to see the guide as a new install would.</small></div><button class="btn danger sm" id="docs-reset-onboarding">Reset</button></div>
-              </div>
-              <div class="bsec">
-                <div class="bsec-h"><span class="bsec-n">06</span><span class="bsec-t">Folders &amp; log</span><span class="bsec-rule"></span></div>
-                <div style="display:flex;gap:8px;flex-wrap:wrap;padding:6px 0">
-                  <button class="btn sm" id="btn-open-output">Output</button>
-                  <button class="btn sm" id="btn-open-cache">Toolkit cache</button>
-                  <button class="btn sm" id="btn-open-log">Log</button>
-                  <button class="btn sm ghost" id="btn-open-github" style="margin-left:auto">GitHub releases</button>
-                </div>
-                <div id="settings-release" class="bnote">&nbsp;</div>
-              </div>
-              <div class="bsec">
-                <div class="bsec-h"><span class="bsec-n">07</span><span class="bsec-t">Recovery</span><span class="bsec-rule"></span></div>
-                <p class="bnote" style="margin:4px 0 10px">A passphrase-protected backup of the config, token, client profiles and manifest. It restores only on this machine; a new machine reconnects to the worker instead.</p>
-                <div style="display:flex;gap:8px"><button class="btn sm" id="btn-export-recovery">Export bundle&hellip;</button><button class="btn sm" id="btn-import-recovery">Import bundle&hellip;</button></div>
-              </div>
-              <div class="bsec" id="epm-section">
-                <div class="bsec-h"><span class="bsec-n">08</span><span class="bsec-t">Vendor release checks</span><span class="bsec-rule"></span></div>
-                <p class="bnote" style="margin:4px 0 6px">Watches each vendor for a new installer, then downloads it on a throwaway hosted machine (GitHub Actions or Azure Automation), checks who signed it and takes its SHA-256 for EPM rules. Nothing is downloaded to this PC; only the version, hash and signer come back.</p>
-                <div class="tglrow"><div><b id="epm-status-t">Not set up</b><small id="epm-status">&nbsp;</small><small id="epm-cost" hidden></small></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm" id="epm-azure-pricing" hidden>Azure pricing</button><button class="btn sm danger" id="epm-azure-remove" hidden>Remove from Azure&hellip;</button><button class="btn sm primary" id="epm-setup">Set up…</button></div></div>
-                <div id="epm-code-box" class="tglrow" hidden><div><b>Enter this code on GitHub</b><small>The sign-in page has opened in your browser. The sign-in is used once to set up the repo and is not kept.</small></div><span class="epm-code" id="epm-code"></span></div>
-                <div id="epm-apps"></div>
-                <details id="epm-add" style="padding:8px 0">
-                  <summary class="linkbtn">Watch an app</summary>
-                  <div style="padding-top:8px">
-                    <p class="bnote" style="margin:0 0 8px">Tell the check where this app's new versions are published and who must have signed the installer. A download signed by anyone else is reported as blocked.</p>
-                    <label class="lbl" for="epm-name">Name</label><input class="field" id="epm-name" placeholder="PowerToys">
-                    <label class="lbl" for="epm-source">Where releases come from</label><input class="field mono" id="epm-source" placeholder="microsoft/PowerToys, or a download link that always points to the latest">
-                    <label class="lbl" for="epm-publisher">Approved publisher (the installer's signer)</label><input class="field" id="epm-publisher" placeholder="Microsoft Corporation">
-                    <label class="lbl" for="epm-winget">winget ID, to compare hashes</label><input class="field mono" id="epm-winget" placeholder="Microsoft.PowerToys">
-                    <details style="margin-bottom:8px"><summary class="linkbtn">Version from a web page, or a specific release file</summary>
+                <div class="ccard" id="epm-section">
+                  <span class="cnum" id="epm-num">3</span>
+                  <div><h3>Vendor release checks</h3><b id="epm-status-t" hidden>Not set up</b><small class="cline" id="epm-status">&nbsp;</small></div>
+                  <div class="cacts"><span class="cpill" id="epm-pill"></span><button class="linkbtn" data-help="vendor-release-checks">Help &#8599;</button><button class="btn sm" id="epm-setup">Set up…</button></div>
+                  <p class="cline">A hosted machine on GitHub or Azure hashes each new release and checks who signed it, so EPM rules keep up. Nothing is downloaded to this PC.</p>
+                  <p class="cdep" id="epm-dep" hidden>Works best after Intune is connected, so new versions can be added.</p>
+                  <div id="epm-code-box" class="tglrow" hidden><div><b>Enter this code on GitHub</b><small>The sign-in page has opened in your browser. The sign-in is used once to set up the repo and is not kept.</small></div><span class="epm-code" id="epm-code"></span></div>
+                  <details class="cmore" id="epm-more"><summary>Details</summary>
+                    <div class="tglrow" id="epm-azure-row"><div><b>Azure</b><small id="epm-cost" hidden></small></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm" id="epm-azure-pricing" hidden>Azure pricing</button><button class="btn sm danger" id="epm-azure-remove" hidden>Remove from Azure&hellip;</button></div></div>
+                    <div id="epm-apps"></div>
+                    <details id="epm-add" style="padding:8px 0">
+                      <summary class="linkbtn">Watch an app</summary>
                       <div style="padding-top:8px">
-                        <label class="lbl" for="epm-asset">Release file pattern (GitHub)</label><input class="field mono" id="epm-asset" placeholder="x64\.exe$">
-                        <label class="lbl" for="epm-vregex">Version pattern, with the version in brackets</label><input class="field mono" id="epm-vregex" placeholder="Download 7-Zip (\d+\.\d+)">
-                        <label class="lbl" for="epm-download">Download link, using {version} or {nodots}</label><input class="field mono" id="epm-download" placeholder="https://www.7-zip.org/a/7z{nodots}-x64.exe">
+                        <p class="bnote" style="margin:0 0 8px">Tell the check where this app's new versions are published and who must have signed the installer. A download signed by anyone else is reported as blocked.</p>
+                        <label class="lbl" for="epm-name">Name</label><input class="field" id="epm-name" placeholder="PowerToys">
+                        <label class="lbl" for="epm-source">Where releases come from</label><input class="field mono" id="epm-source" placeholder="microsoft/PowerToys, or a download link that always points to the latest">
+                        <label class="lbl" for="epm-publisher">Approved publisher (the installer's signer)</label><input class="field" id="epm-publisher" placeholder="Microsoft Corporation">
+                        <label class="lbl" for="epm-winget">winget ID, to compare hashes</label><input class="field mono" id="epm-winget" placeholder="Microsoft.PowerToys">
+                        <details style="margin-bottom:8px"><summary class="linkbtn">Version from a web page, or a specific release file</summary>
+                          <div style="padding-top:8px">
+                            <label class="lbl" for="epm-asset">Release file pattern (GitHub)</label><input class="field mono" id="epm-asset" placeholder="x64\.exe$">
+                            <label class="lbl" for="epm-vregex">Version pattern, with the version in brackets</label><input class="field mono" id="epm-vregex" placeholder="Download 7-Zip (\d+\.\d+)">
+                            <label class="lbl" for="epm-download">Download link, using {version} or {nodots}</label><input class="field mono" id="epm-download" placeholder="https://www.7-zip.org/a/7z{nodots}-x64.exe">
+                          </div>
+                        </details>
+                        <button class="btn sm" id="epm-add-btn">Add</button> <span class="bnote" id="epm-add-msg"></span>
                       </div>
                     </details>
-                    <button class="btn sm" id="epm-add-btn">Add</button> <span class="bnote" id="epm-add-msg"></span>
-                  </div>
-                </details>
+                  </details>
+                </div>
               </div>
-              <div class="bsec" id="intune-section">
-                <div class="bsec-h"><span class="bsec-n">09</span><span class="bsec-t">Intune for EPM</span><span class="bsec-rule"></span></div>
-                <p class="bnote" style="margin:4px 0 6px">Connect your own Intune tenant to see your Endpoint Privilege Management policies next to the versions the vendor checks find. Any Intune administrator can connect; nothing is installed in the tenant.</p>
-                <div class="tglrow"><div><b id="intune-set-t">Not connected</b><small id="intune-set-s">Needs EPM licensed in the tenant and an Intune Administrator or Endpoint Security Manager account.</small></div>
-                  <div style="display:flex;gap:8px"><button class="btn sm" id="intune-set-open" hidden>Open EPM</button><button class="btn sm" id="intune-set-out" hidden>Sign out</button><button class="btn sm primary" id="intune-set-connect">Connect Intune&hellip;</button></div></div>
-                <div class="tglrow"><div><b>Let AppUpdater add rules to Intune</b><small>Adds each verified version to the app&rsquo;s EPM policy when you choose Add to Intune, and checks it by reading the policy back. Sign-in then also asks to change device configuration policies.</small></div><button class="tgl" id="tgl-intune-write" aria-label="Let AppUpdater add rules to Intune"></button></div>
+              <div data-set-panel="checks" hidden>
+                <p class="set-lead">What AppUpdater looks up before each build.</p>
+                <div class="sbox"><h3>Online lookups<button class="linkbtn" data-help="pre-deploy-checks">Help &#8599;</button></h3>
+                  <div class="tglrow"><div><b>Online lookups</b><small>New GitHub releases, installer switches and hashes from winget, and CISA's list of actively exploited vulnerabilities. Off: no outbound call is made. Recommended off for air-gapped machines.</small></div><button class="tgl on" id="tgl-release-check"></button></div>
+                  <div class="tglrow"><div><b>NIST vulnerability check</b><small>Sends the app's name and version to NIST's vulnerability database before each build. Warnings only; needs online lookups.</small></div><button class="tgl" id="tgl-nvd"></button></div>
+                </div>
+              </div>
+              <div data-set-panel="pc" hidden>
+                <p class="set-lead">Settings that stay on this machine.</p>
+                <div class="sbox"><h3>Defaults<button class="linkbtn" data-help="config-file">Help &#8599;</button></h3>
+                  <div class="tglrow"><div><b><label for="f-orgname-settings">Organisation</label></b><small>Used when a build has no client profile.</small>
+                    <div id="f-orgname-not-set-hint" style="display:none;margin-top:6px"><button type="button" class="linkbtn" id="f-orgname-guide-btn">Set up a client profile</button></div></div>
+                    <select class="field" id="f-orgname-settings" style="max-width:260px;height:30px"><option value="">Not set</option></select></div>
+                </div>
+                <div class="sbox"><h3>Folders &amp; log<button class="linkbtn" data-help="file--path-reference">Help &#8599;</button></h3>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;padding:10px 0">
+                    <button class="btn sm" id="btn-open-output">Output</button>
+                    <button class="btn sm" id="btn-open-cache">Toolkit cache</button>
+                    <button class="btn sm" id="btn-open-log">Log</button>
+                    <button class="btn sm ghost" id="btn-open-github" style="margin-left:auto">GitHub releases</button>
+                  </div>
+                  <div id="settings-release" class="bnote" style="padding-bottom:10px">&nbsp;</div>
+                </div>
+                <div class="sbox"><h3>Backup<button class="linkbtn" data-help="security">Help &#8599;</button></h3>
+                  <div class="tglrow"><div><b>Recovery bundle</b><small>A passphrase-protected copy of the config, token, client profiles and manifest. It restores on this machine only; a new machine reconnects to the worker instead.</small></div>
+                    <div style="display:flex;gap:8px"><button class="btn sm" id="btn-export-recovery">Export&hellip;</button><button class="btn sm" id="btn-import-recovery">Import&hellip;</button></div></div>
+                </div>
+              </div>
+              <div data-set-panel="look" hidden>
+                <p class="set-lead">How the app looks and what Home shows.</p>
+                <div class="sbox"><h3>Display</h3>
+                  <div class="tglrow"><div><b>Reduce motion</b><small>Turns off window and page animations.</small></div><button class="tgl" id="tgl-reduce-motion"></button></div>
+                  <div class="tglrow"><div><b>High contrast</b><small>Stronger edges and text throughout the app.</small></div><button class="tgl" id="tgl-high-contrast"></button></div>
+                  <div class="tglrow"><div><b>Colour-blind safe palette</b><small>Status colours readable for all common colour vision types, plus shapes so status is never colour-only.</small></div><button class="tgl" id="tgl-colorblind"></button></div>
+                </div>
+                <div class="sbox"><h3>Home &amp; guide</h3>
+                  <div class="tglrow"><div><b>Cloudflare card on Home</b><small>The "Not connected to Cloudflare" card and the fleet tip. Turn off if you work offline.</small></div><button class="tgl on" id="tgl-cf-advert"></button></div>
+                  <div class="tglrow"><div><b>Getting-started checklist</b><small>The "A few things to try" card on Home.</small></div><button class="tgl on" id="tgl-getting-started"></button></div>
+                  <div class="tglrow"><div><b>Fleet and Settings in the sidebar</b><small>Brings them back if they were hidden during the tour.</small></div><button class="tgl on" id="tgl-cf-nav"></button></div>
+                  <div class="tglrow"><div><b>Guided tour</b><small>Walks through each screen and what it does.</small></div><button class="btn sm" id="settings-replay-tour">Replay</button></div>
+                  <div class="tglrow"><div><b>Reset for first launch</b><small>Clears the first-launch flags. Reopen AppUpdater to see the guide as a new install would.</small></div><button class="btn danger sm" id="docs-reset-onboarding">Reset</button></div>
+                </div>
               </div>
             </div>
           </div>
@@ -1671,9 +1706,34 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     if (id === 'fleet') send('get-fleet', {});
     if (id === 'profiles') { send('get-profiles', {}); if (!window._profileEditorInit) { window._profileEditorInit = true; openProfileEditor(null); } }
     if (id === 'history') send('get-history', {});
-    if (id === 'worker') { send('get-config', {}); send('get-settings', {}); send('get-fleet', {}); send('epm-state', {}); send('get-worker', {}); }
+    if (id === 'worker') { setSettingsSeg('conn'); send('get-config', {}); send('get-settings', {}); send('get-fleet', {}); send('epm-state', {}); send('get-worker', {}); }
   }
   document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) goTo(g.dataset.go); });
+  function setSettingsSeg(id) {
+    $$('[data-set-panel]').forEach(p => { p.hidden = p.dataset.setPanel !== id; });
+    $$('[data-set-seg]').forEach(b => b.setAttribute('aria-current', String(b.dataset.setSeg === id)));
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-set-seg]'); if (b) setSettingsSeg(b.dataset.setSeg);
+    const h = e.target.closest('[data-help]'); if (h) send('open-link', { url: 'https://github.com/Lyvvy-xyz/Appupdater#' + h.dataset.help });
+  });
+  // Connections are set up in order; the first one not done is the one to do next.
+  function updateConnCards() {
+    const cfg = epmState && epmState.cfg, stopped = $('#epm-status-t').textContent === 'Checks have stopped';
+    const st = [['cf', !!window._workerUrl, 'btn-worker-connect'], ['intune', !!intune.signedIn, 'intune-set-connect'], ['epm', !!cfg, 'epm-setup']];
+    const next = (st.find(x => !x[1]) || [])[0];
+    st.forEach(([k, on, btn], i) => {
+      const num = $('#' + k + '-num'), pill = $('#' + k + '-pill');
+      num.closest('.ccard').classList.toggle('next', k === next);
+      num.classList.toggle('ok', on); num.textContent = on ? '\u2713' : String(i + 1);
+      const warn = k === 'epm' && on && stopped;
+      pill.className = 'cpill' + (warn || k === next ? ' wn' : on ? ' ok' : '');
+      pill.textContent = warn ? 'Stopped' : on ? 'Connected' : k === next ? 'Next' : 'Not set up';
+      $('#' + btn).classList.toggle('primary', k === next);
+    });
+    $('#epm-dep').hidden = !!cfg || !!intune.signedIn;
+    $('#set-conn-dot').className = 'sdot ' + (next ? 'wn' : 'ok');
+  }
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
       const g = e.target.closest('[data-go][role="button"]');
@@ -2670,7 +2730,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     const stale = last && Date.now() - new Date(last).getTime() > 36 * 3600e3;
     const onAzure = !!(cfg && cfg.runner === 'azure');
     $('#epm-status-t').textContent = !cfg ? 'Not set up' : stale ? 'Checks have stopped' : (last ? 'Checking every 6 hours' : 'Waiting for the first run') + (onAzure ? ' on Azure' : ' on GitHub');
-    $('#epm-status').textContent = !cfg ? 'A hosted machine on GitHub or Azure checks each vendor every 6 hours. Set up shows the costs of each before anything is created.'
+    $('#epm-status').textContent = !cfg ? 'Runs every 6 hours. Set up shows what each option costs before anything is created.'
       : stale ? `Last run ${ago(last)}. ` + (onAzure ? 'Check the Automation account’s Jobs in the Azure portal.' : 'GitHub pauses Actions when the monthly spending limit is reached, and resumes on the 1st.')
       : cfg.repo + (last ? ' · last run ' + ago(last) : '');
     $('#epm-cost').hidden = !onAzure;
@@ -2687,6 +2747,8 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
       return `<div class="epm-row"><div><b>${escapeHtml(a.name)}</b><small class="mono">${escapeHtml(src)}</small><small>${escapeHtml(detail)}</small></div>`
         + `<span class="badge ${tone}">${escapeHtml(tag)}</span><button class="linkbtn" data-epm-remove="${escapeHtml(a.id)}">Remove</button></div>`;
     }).join('') || '<p class="bnote" style="margin:8px 0 0">No apps watched yet.</p>';
+    $('#epm-azure-row').hidden = !onAzure;
+    updateConnCards();
   }
   function ago(at) {
     const t = new Date(at).getTime();
@@ -3093,13 +3155,20 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     const ps = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File ';
     const groups = [];
     const kind = epm ? 'EPM rule' : (runtime ? 'AppUpdater Runtime · updates itself' : 'Simple Package · you push updates') + (psadt ? ' · PSADT package' : ' · .intunewin');
-    groups.push({ t: 'What you built', rows: [['Type', kind], ['Folder', payload.path || '']] });
+    // Compared with the winget listing found when the installer was inspected.
+    const wingetTag = sha => {
+      const w = window._wingetMatch, h = String(sha || '').toUpperCase();
+      if (!w) return ['', 'not in winget'];
+      if (w.Match === 'hash' || w.Files.some(f => String(f.Sha256).toUpperCase() === h)) return ['ok', `\u2713 matches winget ${w.Version}`];
+      return w.VersionMatch && w.Files.length ? ['bad', `\u2715 differs from winget ${w.Version}`] : ['', `winget lists no hash for this version`];
+    };
+    groups.push({ t: 'What you built', rows: [['Type', kind], ['Folder', payload.path || '']].concat(!epm && payload.sha256 ? [['Installer SHA-256', payload.sha256, false, wingetTag(payload.sha256)]] : []) });
     const checks = (payload.findings || []).map(f => [f.level === 'red' ? 'Check overridden' : 'Check', f.message, true]);
     if (checks.length) groups.push({ t: 'Checks before deploying', p: 'Read these before you assign the app.', rows: checks });
     if (epm) {
       groups.push({ t: 'Create the rule in Intune', p: 'Endpoint security → Endpoint Privilege Management → Create an Elevation rules policy, then add one rule per row below.',
         rows: [['Policy name', window._epmPolicyName || 'EPM']].concat([].concat(payload.epm || []).flatMap(r => [
-          ['File name', r.FileName], ['SHA-256', r.SHA256],
+          ['File name', r.FileName], ['SHA-256', r.SHA256, false, wingetTag(r.SHA256)],
           ['Rule type', r.SuggestedRule + (r.CertificateFile ? ' (certificate file ' + r.CertificateFile + ' is in the folder)' : '')]])), action: ['intune-add-build', 'Add it to Intune for me\u2026'] });
       groups.push({ t: 'Keep it current', p: 'Each new version of the installer needs its own rule. Watching the vendor gets the next hash without downloading it here.', action: ['epm-watch', 'Watch for new versions…'] });
       if (!intune.signedIn) groups.push({ t: 'Check it against Intune (optional)', p: 'Connect your Intune tenant to see whether this version is already allowed and which policy holds this app\u2019s rules. You can connect any time from App fleet \u203a EPM or Settings \u203a 09 Intune for EPM.', action: ['intune-connect', 'Connect Intune\u2026'] });
@@ -3119,8 +3188,8 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     const rows = [];
     $('#done-title').textContent = epm ? `EPM rule for ${name} is ready` : `${name} is ready`;
     $('#done-sheet').innerHTML = groups.map((g, n) => `<div class="dgroup"><h3><span>${n + 1}</span>${escapeHtml(g.t)}</h3>${g.p ? `<p>${escapeHtml(g.p)}</p>` : ''}`
-      + (g.rows || []).map(([k, v, wrap]) => { rows.push([k, v]); return `
-      <div class="srow"><span class="sk">${escapeHtml(k)}</span><span class="sv${wrap ? ' wrap' : ''}">${escapeHtml(v)}</span>
+      + (g.rows || []).map(([k, v, wrap, tag]) => { rows.push([k, v]); return `
+      <div class="srow"><span class="sk">${escapeHtml(k)}</span><span class="sv${wrap ? ' wrap' : ''}${tag ? ' hash' : ''}">${escapeHtml(v)}</span>${tag ? `<span class="badge ${tag[0]}">${escapeHtml(tag[1])}</span>` : ''}
       <button class="copybtn" data-copy-row="${rows.length - 1}" aria-label="Copy ${escapeHtml(k)}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
       </button></div>`; }).join('')
@@ -3419,7 +3488,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   $('#epm-watch-btn').addEventListener('click', () => {
     goTo('worker');
     if (epmState && !epmState.cfg) openEpmWizard();
-    $('#epm-add').open = true;
+    $('#epm-more').open = $('#epm-add').open = true;
     $('#epm-name').value = $('#f-displayname').value.trim();
     $('#epm-publisher').value = (window._identity && window._identity.publisher) || '';
     $('#epm-winget').value = (window._wingetMatch && window._wingetMatch.Id) || '';
@@ -3465,13 +3534,13 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   $('#epm-wiz-next').addEventListener('click', () => {
     if (wizStep === 0) wizShow(1);
     else if (wizStep === 1) { $('#epm-wiz-next').disabled = true; $('#epm-wiz-msg').textContent = 'Asking GitHub for a sign-in code…'; send('epm-signin', {}); }
-    else { closeEpmWizard(); goTo('worker'); $('#epm-add').open = true; $('#epm-section').scrollIntoView({ block: 'start' }); $('#epm-name').focus(); }
+    else { closeEpmWizard(); goTo('worker'); $('#epm-more').open = $('#epm-add').open = true; $('#epm-section').scrollIntoView({ block: 'start' }); $('#epm-name').focus(); }
   });
   $('#epm-wiz-copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('#epm-wiz-code').textContent); toast('Copied', 'Sign-in code on clipboard'); } catch (_) { }
   });
   $('#epm-wiz-reopen').addEventListener('click', () => send('epm-open-device', {}));
-  // Settings › 08: the same choice as the setup screen, then that machine's own walkthrough.
+  // Settings › Connections: the same choice as the setup screen, then that machine's own walkthrough.
   $('#epm-setup').addEventListener('click', async () => {
     const runner = await chooseCheckMachine();
     if (runner === 'azure') { if (await openAzureSetup()) send('epm-state', {}); }
@@ -3531,9 +3600,10 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
       $('#worker-on').hidden = false; $('#worker-off').hidden = true;
     } else {
       connectCard.style.display = window._showCfAdvert ? 'block' : 'none';
-      workerStatus.innerHTML = '<span class="dim">Not connected. Building works without it.</span>';
+      workerStatus.innerHTML = '';
       $('#worker-on').hidden = true; $('#worker-off').hidden = false;
     }
+    updateConnCards();
   }
   function fleetEmptyHtml() {
     const cf = !window._workerUrl && window._showCfAdvert
@@ -3817,8 +3887,8 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   async function addToIntune(item) {
     if (!window._intuneWrite) {
       const v = await uiDialog({ title: 'Adding rules is switched off', ok: 'Open Settings', cancel: 'Close',
-        text: 'AppUpdater can add this rule to the app’s EPM policy and check it by reading the policy back. Switch it on in Settings › 09 Intune for EPM. Until then, copy the values into Intune yourself.' });
-      if (v) { goTo('worker'); $('#intune-section').scrollIntoView({ block: 'start' }); }
+        text: 'AppUpdater can add this rule to the app’s EPM policy and check it by reading the policy back. Switch it on in Settings › Connections › Intune for EPM. Until then, copy the values into Intune yourself.' });
+      if (v) { goTo('worker'); setSettingsSeg('conn'); $('#intune-section').scrollIntoView({ block: 'start' }); }
       return;
     }
     if (!intune.signedIn || !intune.canWrite) {
@@ -3933,34 +4003,33 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     send('epm-state', {});
   }
 
-  // The setup screen's map: a train runs example versions through the real path, on the GitHub or Azure line.
+  // The setup screen's map: a train runs example versions through the real path, alternating the GitHub and Azure lines, chosen one first.
   // Lines and stops are fixed markup; only positions, colours and the bubble text change as it runs.
   function mountSubway(host, focus) {
-    const runner = epmState && epmState.cfg && epmState.cfg.runner === 'azure' ? 'azure' : 'github', az = runner === 'azure';
+    let az = !!(epmState && epmState.cfg && epmState.cfg.runner === 'azure');
     const lit = { overview: ['vendor', 'machine', 'au', 'intune', 'dev'], intune: ['au', 'intune'], write: ['intune'], checks: ['vendor', 'machine', 'au', 'intune'] }[focus] || ['vendor', 'machine', 'au', 'intune', 'dev'];
     const dim = g => lit.includes(g) ? '' : ' dim';
     const checks = [['New version?', 'no → skip'], ['Download', ''], ['Approved signer?', 'no → blocked'], ['SHA-256', ''], ['Same as winget?', 'differs → blocked'], ['Report', '']];
-    const stop = (line, i, y) => `<div class="sw-stop${dim('machine')}${(line === 'az') !== az ? ' off' : ''}" style="left:${200 + i * 72}px;top:${y}px" data-stop="${line}${i}"><i style="--c:${line === 'az' ? 'var(--sw-az)' : 'var(--sw-gh)'}"></i><span class="${line === 'az' ? 'up' : ''}">${checks[i][0]}<br><em>${checks[i][1]}</em></span></div>`;
+    const stop = (line, i, y) => `<div class="sw-stop${dim('machine')}" style="left:${200 + i * 72}px;top:${y}px" data-stop="${line}${i}"><i style="--c:${line === 'az' ? 'var(--sw-az)' : 'var(--sw-gh)'}"></i><span class="${line === 'az' ? 'up' : ''}">${checks[i][0]}<br><em>${checks[i][1]}</em></span></div>`;
     const main = (g, x, label, sub, up) => `<div class="sw-stop big${dim(g)}" style="left:${x}px;top:125px" data-stop="${g}"><i></i><span class="${up ? 'up' : ''}">${label}<br><small>${sub}</small></span></div>`;
     host.innerHTML = `<div class="sw" style="height:280px"><div class="sw-in">
       <div class="sw-line${dim('vendor')}" style="left:60px;top:134px;width:100px;height:6px"></div>
       <div class="sw-dash" style="left:160px;top:135px;width:440px"></div><div class="sw-note" style="left:245px;top:143px">without a check machine: you pick the installer, hashed on your PC</div>
       <div class="sw-line" style="left:600px;top:134px;width:300px;height:6px"></div>
-      <div class="sw-line gh${dim('machine')}${az ? ' off' : ''}" style="left:157px;top:59px;width:6px;height:81px"></div><div class="sw-line gh${dim('machine')}${az ? ' off' : ''}" style="left:157px;top:59px;width:443px;height:6px"></div><div class="sw-line gh${dim('machine')}${az ? ' off' : ''}" style="left:597px;top:59px;width:6px;height:81px"></div>
-      <div class="sw-tag gh${az ? ' off' : ''}" style="left:175px;top:22px">GitHub · optional · free · you click Add</div>
-      <div class="sw-line az${dim('machine')}${az ? '' : ' off'}" style="left:157px;top:134px;width:6px;height:81px"></div><div class="sw-line az${dim('machine')}${az ? '' : ' off'}" style="left:157px;top:209px;width:553px;height:6px"></div><div class="sw-line az${dim('machine')}${az ? '' : ' off'}" style="left:707px;top:134px;width:6px;height:81px"></div>
-      <div class="sw-tag az${az ? '' : ' off'}" style="left:175px;top:258px">Azure · optional · about $0–0.05 a month · adds to Intune itself</div>
+      <div class="sw-line gh${dim('machine')}" style="left:157px;top:59px;width:6px;height:81px"></div><div class="sw-line gh${dim('machine')}" style="left:157px;top:59px;width:443px;height:6px"></div><div class="sw-line gh${dim('machine')}" style="left:597px;top:59px;width:6px;height:81px"></div>
+      <div class="sw-tag gh" style="left:175px;top:22px">GitHub · optional · free · you click Add</div>
+      <div class="sw-line az${dim('machine')}" style="left:157px;top:134px;width:6px;height:81px"></div><div class="sw-line az${dim('machine')}" style="left:157px;top:209px;width:553px;height:6px"></div><div class="sw-line az${dim('machine')}" style="left:707px;top:134px;width:6px;height:81px"></div>
+      <div class="sw-tag az" style="left:175px;top:258px">Azure · optional · about $0–0.05 a month · adds to Intune itself</div>
       ${checks.map((_, i) => stop('gh', i, 52)).join('')}${checks.map((_, i) => stop('az', i, 202)).join('')}
-      ${main('vendor', 48, 'Vendor', 'new release', true)}${main('au', 588, 'AppUpdater', 'App fleet › EPM, Runs')}${main('intune', 698, 'Intune', az ? 'added by Azure, read back' : 'you click Add, read back')}${main('dev', 888, 'Devices', 'elevated if hash matches')}
+      ${main('vendor', 48, 'Vendor', 'new release', true)}${main('au', 588, 'AppUpdater', 'App fleet › EPM, Runs')}${main('intune', 698, 'Intune', 'added, then read back')}${main('dev', 888, 'Devices', 'elevated if hash matches')}
       <div class="sw-bubble"><b></b><span></span></div><div class="sw-train"></div></div></div>`;
     const inner = host.querySelector('.sw-in');
     // Measured once the dialog has its size; the map is drawn at 948px and scaled down to fit.
     const fit = () => { const w = host.clientWidth, k = w && w < 948 ? w / 948 : 1; inner.style.transform = k < 1 ? `scale(${k})` : ''; host.firstElementChild.style.height = (280 * k) + 'px'; };
     requestAnimationFrame(fit);
     if (window.ResizeObserver) new ResizeObserver(fit).observe(host);
-    const y = az ? 212 : 62, cx = i => 210 + i * 72, line = az ? 'az' : 'gh';
-    const into = [{ x: 60, y: 137, stop: 'vendor' }, { x: 160, y: 137 }, { x: 160, y }];
-    const scenes = [
+    const cx = i => 210 + i * 72;
+    const scenesFor = az => [
       ['7-Zip 26.07', [['Vendor', '7-Zip 26.07 released'], ['Check machine', `Fresh ${az ? 'Azure' : 'GitHub'} machine for this run`], ['Check machine', 'Starting the checks'],
         ['New version?', 'Yes: 26.07 (was 26.06)'], ['Download', '7z2607-x64.exe · 1.6 MB'], ['Approved signer?', 'Signed by Igor Pavlov ✓'], ['SHA-256', '9B697F65ECC2…DACF40F42EC'],
         ['Same as winget?', 'winget lists the same hash ✓'], ['Report', 'File deleted, machine gone, result sent']].concat(az
@@ -3969,7 +4038,9 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
       ['PowerToys', [['Vendor', 'PowerToys page checked'], ['Check machine', 'Fresh machine for this run'], ['Check machine', 'Starting the checks'], ['New version?', 'Still 0.102.3101. Download skipped.', 'warn']]],
       ['Notepad++ 8.7', [['Vendor', 'Notepad++ 8.7 released'], ['Check machine', 'Fresh machine for this run'], ['Check machine', 'Starting the checks'], ['New version?', 'Yes: 8.7'],
         ['Download', 'npp.8.7.Installer.x64.exe · 4.9 MB'], ['Approved signer?', 'Signed by "Unknown Ltd". Blocked; nothing goes to Intune.', 'bad']]]];
+    let scenes = scenesFor(az);
     const path = n => {
+      const y = az ? 212 : 62, line = az ? 'az' : 'gh', into = [{ x: 60, y: 137, stop: 'vendor' }, { x: 160, y: 137 }, { x: 160, y }];
       const pts = into.concat(Array.from({ length: 6 }, (_, i) => ({ x: cx(i), y, stop: line + i })));
       return pts.concat(az ? [{ x: 710, y: 137, stop: 'intune' }, { x: 900, y: 137, stop: 'dev' }] : [{ x: 600, y: 137, stop: 'au' }, { x: 710, y: 137, stop: 'intune' }, { x: 900, y: 137, stop: 'dev' }]).slice(0, n);
     };
@@ -3983,7 +4054,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
       train.style.left = (p.x - 7) + 'px'; train.style.top = (p.y - 7) + 'px'; train.className = 'sw-train' + (tone === 'bad' ? ' bad' : az ? ' az' : '');
       bubble.style.left = Math.min(Math.max(p.x - 115, 0), 948 - 230) + 'px'; bubble.style.top = (p.y < 100 ? p.y + 62 : p.y > 180 ? p.y - 92 : p.y + 56) + 'px';
       bubble.className = 'sw-bubble ' + (tone || ''); bubble.firstElementChild.textContent = head; bubble.lastElementChild.textContent = text;
-      if (++i >= msgs.length) { i = 0; sc = (sc + 1) % scenes.length; setTimeout(step, 2600); } else setTimeout(step, 1300);
+      if (++i >= msgs.length) { i = 0; sc = (sc + 1) % scenes.length; if (!sc) scenes = scenesFor(az = !az); setTimeout(step, 2600); } else setTimeout(step, 1300);
     };
     step();
   }
@@ -4003,6 +4074,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     if (chip) chip.textContent = epmAppCount();
     window._epmView = { intune: intune.signedIn, checks: !!s.cfg, policyFor: n => intune.signedIn ? policyForApp({ name: n }, '') : null };
     updateEpmRows();
+    updateConnCards();
     // Until something is connected or built, the view is one line and the setup button.
     const empty = !intune.signedIn && !s.cfg && !apps.length && !lastFleet.some(a => a.type === 'epm');
     $('#epm-empty').hidden = !empty; $('#epm-main').hidden = empty;
@@ -4025,8 +4097,8 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     $('#intune-status').textContent = intune.signedIn
       ? `${intune.policies.length} elevation rules polic${intune.policies.length === 1 ? 'y' : 'ies'}.`
         + (intune.settingsPolicies === 0 ? ' No elevation settings policy turns EPM on for devices yet.' : '')
-        + (intune.canWrite ? ' New versions can be added from here.' : window._intuneWrite ? ' Connect again to allow adding rules.' : ' Adding rules is off (Settings \u203a 09).')
-      : 'Connect your Intune tenant to see which versions your EPM policies already allow, and to add new ones once adding rules is on in Settings \u203a 09.';
+        + (intune.canWrite ? ' New versions can be added from here.' : window._intuneWrite ? ' Connect again to allow adding rules.' : ' Adding rules is off (Settings \u203a Connections \u203a Intune, Details).')
+      : 'Connect your Intune tenant to see which versions your EPM policies already allow, and to add new ones once adding rules is on in Settings \u203a Connections.';
     const watchedNames = apps.map(a => lettersOf(a.name));
     const builtOnly = lastFleet.filter(a => a.type === 'epm' && !watchedNames.includes(lettersOf(a.name)));
     $('#epm-cover').innerHTML = (!apps.length ? ''
@@ -4063,7 +4135,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
       rows: [['✓', 'EPM licensed in the tenant', 'Intune Suite, the EPM add-on, or its free 90-day trial (Intune admin center › Tenant administration › Intune add-ons).'],
              ['✓', 'An Intune admin account', 'Intune Administrator or Endpoint Security Manager.'],
              ['i', 'Nothing is installed in your tenant', 'Sign-in uses Microsoft’s own Graph Command Line Tools app. The first time, an administrator may need to approve it.'],
-             ['i', window._intuneWrite ? 'Read and change policies' : 'Read only', window._intuneWrite ? 'Adding rules is on, so it also asks to change device configuration policies.' : 'Adding rules can be switched on later in Settings › 09.']],
+             ['i', window._intuneWrite ? 'Read and change policies' : 'Read only', window._intuneWrite ? 'Adding rules is on, so it also asks to change device configuration policies.' : 'Adding rules can be switched on later in Settings › Connections.']],
       note: 'The sign-in lasts until AppUpdater closes and is not saved.' } });
     if (!v) return;
     intuneWizard = true;
@@ -4089,7 +4161,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   $('#intune-set-open').addEventListener('click', () => showFleetEpm(false));
   $('#intune-signout').addEventListener('click', () => send('intune-signout', {}));
   $('#intune-refresh').addEventListener('click', () => { $('#intune-status').textContent = 'Reading your EPM policies…'; send('intune-read', {}); });
-  $('#epm-screen-watch').addEventListener('click', () => { goTo('worker'); if (epmState && !epmState.cfg) openEpmWizard(); else { $('#epm-add').open = true; $('#epm-section').scrollIntoView({ block: 'start' }); } });
+  $('#epm-screen-watch').addEventListener('click', () => { goTo('worker'); if (epmState && !epmState.cfg) openEpmWizard(); else { $('#epm-more').open = $('#epm-add').open = true; $('#epm-section').scrollIntoView({ block: 'start' }); } });
   $('#fleet-epm').addEventListener('click', e => {
     if (e.target.closest('[data-epm-setup]')) { goTo('worker'); openEpmWizard(); return; }
     const add = e.target.closest('[data-epm-add]');
@@ -4103,7 +4175,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
       const a = lastFleet.find(x => x.id === built.dataset.epmWatchBuilt);
       goTo('worker');
       if (epmState && !epmState.cfg) { openEpmWizard(); return; }
-      $('#epm-add').open = true; $('#epm-name').value = a ? a.name : '';
+      $('#epm-more').open = $('#epm-add').open = true; $('#epm-name').value = a ? a.name : '';
       $('#epm-section').scrollIntoView({ block: 'start' }); $('#epm-source').focus();
       return;
     }
@@ -4113,7 +4185,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
       if (!r) return;
       goTo('worker');
       if (epmState && !epmState.cfg) { openEpmWizard(); return; }
-      $('#epm-add').open = true;
+      $('#epm-more').open = $('#epm-add').open = true;
       $('#epm-name').value = r.product || r.name || String(r.fileName || '').replace(/\.(exe|msi)$/i, '');
       $('#epm-section').scrollIntoView({ block: 'start' }); $('#epm-source').focus();
     }
@@ -5087,7 +5159,7 @@ $_result.ok = $true
             }
             'open-link' {
               # Only the pages tags point to; anything else from the page is ignored.
-              if ([string]$msg.payload.url -match '^https://github\.com/microsoft/winget-pkgs/(tree|pull)/[A-Za-z0-9./_-]+$') { Start-Process ([string]$msg.payload.url) }
+              if ([string]$msg.payload.url -match '^https://github\.com/(microsoft/winget-pkgs/(tree|pull)/[A-Za-z0-9./_-]+|Lyvvy-xyz/Appupdater#[a-z0-9-]+)$') { Start-Process ([string]$msg.payload.url) }
             }
             'open-pr' {
               if ([string]$msg.payload.url -match '^https://github\.com/microsoft/winget-pkgs/pull/\d+$') { Start-Process ([string]$msg.payload.url) }
@@ -5347,7 +5419,7 @@ $_result.ok = $true
                 $row = if ($csv -and (Test-Path -LiteralPath $csv)) { @(Import-Csv -LiteralPath $csv)[0] } else { $null }
                 if ($row) { $src = @{ name = [string]$p.appName; version = [string]$p.version; file = [string]$row.FileName; sha256 = [string]$row.SHA256; signer = [string]$row.Signer } }
               }
-              if (-not $config.IntuneWriteEnabled) { & $fail 'Adding rules is switched off. Turn it on in Settings › 09 Intune for EPM.' }
+              if (-not $config.IntuneWriteEnabled) { & $fail 'Adding rules is switched off. Turn it on in Settings › Connections › Intune for EPM, under Details.' }
               elseif (-not $IntuneAuth.token -or (Get-Date) -ge $IntuneAuth.expires) { & $fail 'The Intune sign-in has expired. Connect Intune again.' }
               elseif (-not $IntuneAuth.canWrite) { & $fail 'This sign-in can only read. Sign out and connect Intune again to allow adding rules.' }
               elseif ([string]$p.policyId -and [string]$p.policyId -notmatch '^[0-9a-fA-F-]{36}$') { & $fail 'Unknown policy.' }
@@ -6182,7 +6254,7 @@ function Start-WingetLookupJob {
         $_result.folder = @{ files = $f.Files; bytes = $f.Bytes; isRoot = $f.IsRoot; tooMany = $f.TooMany }
       } catch { $_result.folder = @{ files = 0; bytes = 0; isRoot = $false; tooMany = $true } }
       try {
-        if (-not $_useWinget) { $_result.note = 'winget lookups are off (Settings > online lookups)'; return }
+        if (-not $_useWinget) { $_result.note = 'winget lookups are off (Settings > Build checks)'; return }
         if (-not (Test-Path -LiteralPath (Join-Path $WingetCacheDir 'index.db'))) { $_result.note = 'winget catalogue still downloading - switches are from file inspection'; return }
         $match = Find-WingetInstaller -InstallerPath $_path -ProductCode $_inspection.ProductCode -Name $_inspection.DisplayName `
           -Publisher $_inspection.Publisher -Version $_inspection.Version
@@ -7112,7 +7184,7 @@ function Start-PackageBuildJob {
         $epmCsv = Join-Path $done.path 'EPM-rules.csv'
         # @() outside the if: assigning an if statement unrolls a one-row array into a single object.
         $epmRows = @(if ($FormData.SimplePkgTarget -eq 'epm' -and (Test-Path -LiteralPath $epmCsv)) { Import-Csv -LiteralPath $epmCsv | Select-Object FileName, SHA256, Signer, CertificateFile, SuggestedRule })
-        Send-ToPage $Wv 'build-done' @{ path = $done.path; paths = $done.paths; warning = $done.warning; findings = @($done.findings); overridden = [bool]$FormData.OverrideRed; files = $files; epm = $epmRows }
+        Send-ToPage $Wv 'build-done' @{ path = $done.path; paths = $done.paths; warning = $done.warning; findings = @($done.findings); overridden = [bool]$FormData.OverrideRed; files = $files; epm = $epmRows; sha256 = [string]$done.installer.sha256 }
         Write-AppLog "Build $($job.Id) succeeded in $([math]::Round($job.Started.Elapsed.TotalSeconds, 2))s" INFO
       } catch {
         Write-AppLog "Build $($job.Id) failed after $([math]::Round($job.Started.Elapsed.TotalSeconds, 2))s: $($_.Exception.Message)" ERROR
