@@ -1007,7 +1007,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
               <p class="bnote">You can build an EPM rule without any setup: pick an installer in the builder and choose EPM rule.</p>
             </div>
             <div id="epm-main">
-            <div class="tglrow" style="margin:0 0 6px"><div><b id="intune-status-t">Intune not connected</b><small id="intune-status">Connect your Intune tenant to see which versions your EPM policies already allow, and to add new ones once adding rules is on in Settings &rsaquo; 09.</small></div>
+            <div class="tglrow" style="margin:0 0 6px"><div><b id="intune-status-t">Intune not connected</b><small id="intune-status">Connect your Intune tenant to see which versions your EPM policies already allow, and to add new ones once adding rules is on in Settings &rsaquo; Connections.</small></div>
               <div style="display:flex;gap:8px"><button class="btn sm" id="intune-refresh" hidden>Refresh</button><button class="btn sm" id="intune-signout" hidden>Sign out</button>
                 <button class="btn sm primary" id="intune-signin">Connect Intune&hellip;</button><button class="btn sm" id="epm-screen-watch">Watch an app&hellip;</button><button class="btn sm" id="epm-fleet-setup">Set up&hellip;</button><button class="btn sm ghost" id="epm-guide">How EPM rules work</button></div></div>
             <div id="epm-cover"></div>
@@ -1387,8 +1387,8 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
               <div data-wiz="0">
                 <p class="bnote">A small job checks each vendor every 6 hours. When there is a new installer it downloads it on a throwaway machine, checks who signed it and takes its SHA-256. Only those come back to AppUpdater.</p>
                 <label class="dlg-opt wiz-pick"><input type="radio" name="epm-wiz-runner" value="github" checked><span><b>GitHub Actions</b><small>A private repo in your GitHub account. Free within GitHub's monthly Actions minutes.</small></span></label>
-                <label class="dlg-opt wiz-pick" style="opacity:.55"><input type="radio" name="epm-wiz-runner" value="azure" disabled><span><b>Azure Automation</b><small>Runs in your Azure subscription. Coming later.</small></span></label>
-                <p class="bnote wiz-warn" id="epm-wiz-noworker" hidden>Results come back through your Cloudflare worker, which is not connected yet. Connect it in Settings section 01 first.</p>
+                <label class="dlg-opt wiz-pick"><input type="radio" name="epm-wiz-runner" value="azure"><span><b>Azure Automation</b><small>Runs in your Azure subscription, about $0 to $0.05 a month. Adds each verified version to Intune itself. Does not need the Cloudflare worker.</small></span></label>
+                <p class="bnote wiz-warn" id="epm-wiz-noworker" hidden>Results come back through your Cloudflare worker, which is not connected yet. Connect it in Settings &rsaquo; Connections first, or choose Azure.</p>
               </div>
               <div data-wiz="1" hidden>
                 <p class="bnote">Signing in lets AppUpdater do three things, once:</p>
@@ -3502,7 +3502,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     $$('#epm-wiz [data-wiz]').forEach(el => { el.hidden = Number(el.dataset.wiz) !== n; });
     $$('#epm-wiz-steps li').forEach((li, i) => { li.className = i < n ? 'done' : i === n ? 'on' : ''; });
     $('#epm-wiz-count').textContent = `Step ${n + 1} of 4`;
-    const noWorker = !window._workerUrl;
+    const noWorker = !window._workerUrl && wizRunner() === 'github';
     $('#epm-wiz-noworker').hidden = !noWorker;
     $('#epm-wiz-back').hidden = n === 0 || n >= 2;
     const next = $('#epm-wiz-next');
@@ -3512,6 +3512,8 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     clearInterval(wizPoll);
     if (n === 3) { wizRun(); wizPoll = setInterval(() => send('epm-state', {}), 30000); }
   }
+  const wizRunner = () => ($('#epm-wiz [name=epm-wiz-runner]:checked') || {}).value;
+  $$('#epm-wiz [name=epm-wiz-runner]').forEach(x => x.addEventListener('change', () => wizShow(0)));
   function wizRun() {
     const s = epmState || {}, last = s.last && s.last.at, li = $('#epm-wiz-run');
     $('#epm-wiz-repo').textContent = s.cfg ? `Checks run in ${s.cfg.repo} on GitHub.` : '';
@@ -3519,6 +3521,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     li.textContent = last ? `First run finished ${ago(last)}` : 'First run in progress, usually a few minutes';
   }
   function openEpmWizard() {
+    $('#epm-wiz [value=github]').checked = true;
     $('#epm-wiz-code-box').hidden = true;
     $('#epm-wiz-msg').textContent = '';
     $('#epm-wiz').style.display = 'flex';
@@ -3532,7 +3535,8 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   $('#epm-wiz-close').addEventListener('click', closeEpmWizard);
   $('#epm-wiz-back').addEventListener('click', () => wizShow(wizStep - 1));
   $('#epm-wiz-next').addEventListener('click', () => {
-    if (wizStep === 0) wizShow(1);
+    if (wizStep === 0 && wizRunner() === 'azure') { closeEpmWizard(); openAzureSetup(); }
+    else if (wizStep === 0) wizShow(1);
     else if (wizStep === 1) { $('#epm-wiz-next').disabled = true; $('#epm-wiz-msg').textContent = 'Asking GitHub for a sign-in code…'; send('epm-signin', {}); }
     else { closeEpmWizard(); goTo('worker'); $('#epm-more').open = $('#epm-add').open = true; $('#epm-section').scrollIntoView({ block: 'start' }); $('#epm-name').focus(); }
   });
