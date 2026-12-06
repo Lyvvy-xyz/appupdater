@@ -113,7 +113,7 @@ The file you download is `AppUpdater.ps1`; in this repository it is `host.ps1`. 
 | **Web dashboard** | `https://{worker}.workers.dev/status` | None |
 | **Token storage** | Windows Credential Manager (machine scope) | N/A |
 | **Setup** | Cloudflare API token, then a 4-step walkthrough inside the app | None |
-| **Launch** | `.\AppUpdater.ps1`, then **Worker & settings → Connect** | `.\AppUpdater.ps1` (the default until you connect) |
+| **Launch** | `.\AppUpdater.ps1`, then **Settings → Connections → Set up…** | `.\AppUpdater.ps1` (the default until you connect) |
 
 ---
 
@@ -221,12 +221,19 @@ It re-launches itself elevated (UAC prompt), downloads the WebView2 SDK into `wv
 
 ### First Launch
 
-On first run a **guided tour** walks through each screen (Escape / arrow keys / Enter to navigate). It can be replayed any time from **Docs & help → Replay tour**.
+On first run AppUpdater asks **what you will use it for**. Building Intune and PSADT packages is always on and needs no account; tick either of the others:
+
+| Choice | What it needs |
+|---|---|
+| **See which version each device runs** | A free Cloudflare account, about 5 minutes ([Connecting](#connecting)) |
+| **Keep EPM elevation rules current** | Intune with EPM, then a check machine on GitHub or Azure ([Vendor release checks](#vendor-release-checks)) |
+
+**Just build for now** skips both. Whatever you tick becomes your setup list: the [setup screen](#setup-screen) takes you through each part in order and tests it, then a **guided tour** walks through each screen (Escape / arrow keys / Enter to navigate). Parts you skip stay on Home's **Getting started** card with a **Set up…** button, and in **Settings → Connections**.
 
 - You start in **offline mode** — packages build locally and the manifest is `appVersions.xml`.
-- To go cloud-connected, open **Worker & settings → Connect to Cloudflare**. A 4-step walkthrough inside the app explains what the worker gives you, takes the API token, account and status page password, then deploys the worker with a live log. Two-step sign-in (TOTP) can be added afterwards.
 - The first time you choose **EPM rule** in the builder, a spotlight explains each part of the screen and where EPM lives afterwards (**App fleet → EPM**).
-- Set your **organisation name** (shown in end-user popups) under Worker & settings, or per-client in **Client profiles**.
+- Set your **organisation name** (shown in end-user popups) under **Settings → This PC**, or per-client in **Client profiles**.
+- **Settings → Look & guide** replays the tour, and **Reset for first launch** shows the welcome again.
 
 > [!IMPORTANT]
 > Settings are saved to `.appupdater-config` with SYSTEM + Administrators–only ACLs.
@@ -239,7 +246,7 @@ On first run a **guided tour** walks through each screen (Escape / arrow keys / 
 flowchart TD
     A([Run AppUpdater.ps1]) --> B[Elevate · fetch WebView2 SDK · load engine]
     B --> C{First launch?}
-    C -->|Yes| D[Guided tour]
+    C -->|Yes| D[What will you use it for? · setup screen · guided tour]
     C -->|No| E[Home]
     D --> E
 
@@ -247,7 +254,7 @@ flowchart TD
     E --> G[App fleet]
     E --> H[Client profiles]
     E --> I[History]
-    E --> J[Worker & settings]
+    E --> J[Settings]
 
     F --> K{Kind}
     K -->|EPM rule| EPM[Hash and signer of the installer → EPM-rules.csv · no package]
@@ -268,8 +275,8 @@ flowchart TD
     T --> U[Package ready → Fleet]
 
     G --> V[Test locally · Mark deployed · Rebuild · Remove]
-    J --> W[Connect to Cloudflare · worker actions · org name · recovery bundle]
-    J --> X[Vendor release checks on GitHub or Azure · Intune for EPM]
+    J --> W[Connections: Cloudflare · Intune for EPM · vendor checks on GitHub or Azure]
+    J --> X[Build checks · This PC · Look & guide]
     G --> Y[EPM view: watched apps, Intune policies, runs]
 ```
 
@@ -283,12 +290,12 @@ A borderless window with a left sidebar. Every screen is part of the same page, 
 
 | Screen | What it's for |
 |---|---|
-| **Home** | Fleet stats (total / deployed / updates / pending), recent activity, getting-started checklist, shortcut to build, and a card asking whether apps deployed since the last launch installed correctly |
+| **Home** | What needs you, fleet stats (total / deployed / updates / pending), recent activity, shortcut to build, a card asking whether apps deployed since the last launch installed correctly, and **Getting started**: your first build and the setup parts you chose, with **Set up…** |
 | **Package builder** | Choose **An app** or **A printer**; for an app, **Intune app**, **EPM rule** or **PSADT app**, and whether it **updates itself** or **you push updates**. Drop or browse an installer, review the auto-detected identity, live PSADT v3/v4 branding preview, **Build**. Below 1240px wide the manifest panel moves under the form |
-| **App fleet** | Every app in the manifest with version, target, status badge and a note when winget has a newer version; filter, bulk-select, **Test locally** (with suggested fixes and a winget-pkgs contribution), **Mark deployed**, **Rebuild**, **Open folder**, **Remove**. The **EPM** filter shows EPM apps next to your Intune EPM policies, with **Add to Intune**, the vendor check **Runs** and **Set up**. Below 1240px wide the version history column is hidden so app names keep their room |
+| **App fleet** | Every app in the manifest with version, target, status badge and a note when winget has a newer version; filter, bulk-select, **Test locally** (with suggested fixes and a winget-pkgs contribution), **Mark deployed**, **Rebuild**, **Open folder**, **Remove**. The **EPM** filter shows EPM apps next to your Intune EPM policies, with **Add to Intune**, the vendor check **Runs**, **Watch an app** and **Set up** (until everything is connected). Below 1240px wide the version history column is hidden so app names keep their room |
 | **Client profiles** | Named branding sets (org name, logo, banner, default target) applied per build — handy for MSPs |
 | **History** | Timeline of every build, deploy and removal |
-| **Worker & settings** | Connect Cloudflare and run every worker action, open the status dashboard, default org name, recovery bundle export/import, online lookups (release check, winget, CISA), the opt-in NIST vulnerability check, display options (reduce motion, high contrast, colour-blind safe palette with shape cues), Home and tour options, **08 Vendor release checks** (where checks run, expected cost, Remove from Azure) and **09 Intune for EPM** (connect, and the switch that lets AppUpdater add rules) |
+| **Settings** | Four segments, each with **Help ↗** links to this README. **Connections**: numbered cards for the Cloudflare worker (status page and every worker action under Details), Intune for EPM (and the switch that lets AppUpdater add rules) and vendor release checks (GitHub or Azure, expected cost, watched apps, Remove from Azure); the next one to set up is outlined. **Build checks**: online lookups (release check, winget, CISA) and the opt-in NIST vulnerability check. **This PC**: default org name, folders and log, recovery bundle export/import. **Look & guide**: reduce motion, high contrast, colour-blind safe palette with shape cues, Home and tour options |
 | **Docs & help** | How AppUpdater works, a link to the source and issues, and **Replay tour** |
 
 Keyboard: <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> with a visible focus ring everywhere, <kbd>Esc</kbd> closes dialogs, arrow keys / <kbd>Enter</kbd> drive the tour, <kbd>Ctrl</kbd>+<kbd>K</kbd> opens the command search (every screen and action, including **Fleet: EPM apps and Intune**).
@@ -454,7 +461,7 @@ Signed installers get a publisher-and-file-name rule that keeps matching after u
 
 <img src="assets/intune.gif" alt="Switching on rule writes, signing in to Intune, the EPM policies view, then adding PowerToys and reading it back"/>
 
-Adding rules is **off** until you switch it on in **Settings → 09 Intune for EPM**. Then **Add to Intune** (on the finished rule, or on any verified version in **App fleet → EPM**):
+Adding rules is **off** until you switch it on in **Settings → Connections → Intune for EPM → Details**. Then **Add to Intune** (on the finished rule, or on any verified version in **App fleet → EPM**):
 
 1. **Connect Intune.** Sign-in uses Microsoft's own *Microsoft Graph Command Line Tools* app with a device code, so nothing is registered in your tenant; an administrator may need to approve it once. It needs an Intune Administrator or Endpoint Security Manager account. The sign-in is held in memory for this session only.
 2. **Find or create the app's policy.** AppUpdater keeps **one elevation rules policy per app**. If the hash is already in a policy it says so and stops. A new policy is assigned once, to an Entra group you search for, all users or all devices.
@@ -507,7 +514,7 @@ Each watched app names its source (a GitHub release, a redirect link or a vendor
 > [!NOTE]
 > The GitHub machine needs AppUpdater's GitHub sign-in, which is not switched on in this release, so choosing GitHub says *This build has no GitHub sign-in configured*. Azure works now.
 
-**The Azure walkthrough** (Settings → 08 → **Set up…** → Azure, or the EPM setup screen):
+**The Azure walkthrough** (Settings → Connections → Vendor release checks → **Set up…** → Azure, or the setup screen):
 
 | Step | What happens |
 |---|---|
@@ -527,7 +534,7 @@ Each watched app names its source (a GitHub release, a redirect link or a vendor
 
 ### Setup screen
 
-**App fleet → EPM → Set up** (or **Set up** in the empty EPM view) is the one place with **Start** and **Skip setup**. It lists the three parts, **Connect Intune**, **Let AppUpdater add rules** and **Watch for new versions (optional)**, and a map that runs example versions along the GitHub and Azure lines. **Start** takes you through each part in turn and tests it (the Intune policies are read, the permission is checked, the check machine runs once) before moving on. A part that doesn't pass says why and offers **Try again**. None of them is needed to build EPM rules.
+One setup screen, with **Start** and **Skip setup**, opens from the welcome on first launch, **Set up…** on Home's Getting started card, and **App fleet → EPM → Set up**. It lists the parts you chose: **Connect the Cloudflare worker** when you want the live fleet view, then for EPM **Connect Intune**, **Let AppUpdater add rules** and **Watch for new versions (optional)**, with a map that runs example versions along the GitHub and Azure lines. Choosing GitHub without a worker connects Cloudflare first. **Start** takes you through each part in turn and tests it (the Intune policies are read, the permission is checked, the check machine runs once) before moving on. A part that doesn't pass says why and offers **Try again**. None of them is needed to build EPM rules.
 
 ---
 
@@ -705,7 +712,7 @@ Cloudflare mode adds a web dashboard, per-device telemetry, and centralised mani
 
 ### Connecting
 
-Open **Worker & settings → Connect to Cloudflare** (or **Connect** on Home). Four steps run inside the app:
+Open **Settings → Connections → Cloudflare worker → Set up…** (or **Set up…** on Home's Getting started card). Four steps run inside the app; two-step sign-in (TOTP) can be added afterwards:
 
 <img src="assets/cloudflare.gif" alt="The four-step Cloudflare connect: why, API token, account and password, setup with a live log"/>
 
@@ -748,7 +755,7 @@ After setup, a `HOW TO USE.txt` file is written to the script directory with you
 
 ### Worker actions
 
-Once connected, **Worker & settings → 01** lists every action. Each opens an in-app dialog, and the ones that change Cloudflare run in the background with a live log. The Cloudflare API token is asked for each time and not saved.
+Once connected, **Settings → Connections → Cloudflare worker → Details** lists every action. Each opens an in-app dialog, and the ones that change Cloudflare run in the background with a live log. The Cloudflare API token is asked for each time and not saved.
 
 <img src="assets/worker.gif" alt="Setting up your own domain, then the token rotation and disconnect dialogs"/>
 
@@ -844,7 +851,7 @@ AppUpdater was designed for environments where endpoint security matters. Every 
 
 The bearer token (`X-Auth-Token`) authenticates all PowerShell calls from the build machine to the Worker. To rotate it:
 
-1. Open **Worker & settings → Rotate the manifest token → Rotate…**
+1. Open **Settings → Connections → Cloudflare worker → Details → Rotate the manifest token → Rotate…**
 2. AppUpdater generates a new token, stores it in Credential Manager, and updates the Worker Secret (`AUTH_TOKEN`) — all in one step, no manual Cloudflare configuration required
 
 ### Session Security
