@@ -302,6 +302,7 @@ window.__errors = [];
     Save-Shot "screen-$screen"
   }
 
+  Assert ([int](Eval-Js "document.querySelectorAll('#screen-docs [data-help]').length") -ge 7) 'Docs links each part to its README section'
   Assert ([bool](Eval-Js "window.__log.includes('get-fleet')")) "'fleet' screen requested fleet data"
   Assert ([bool](Eval-Js "window._gotFleetData === true")) "fleet-data response was received and rendered"
   Assert ([bool](Eval-Js "window.__log.includes('get-config')")) "'worker' screen requested config"
@@ -743,6 +744,7 @@ window.__errors = [];
     Clear-AppFields
     Write-Field '#f-printername' 'Click Test Printer'; Send-Input '#f-printername'
     Write-Field '#f-drivername' $driver.Name
+    Assert (Test-Shown '#driver-oneoff') 'With no library driver picked, the one-off driver path fields show'
     Write-Field '#f-driversourcepath' (Split-Path -Parent $driver.InfPath)
     Write-Field '#f-driverinf' (Split-Path -Leaf $driver.InfPath)
     Write-Field '#f-porthost' '127.0.0.1'
