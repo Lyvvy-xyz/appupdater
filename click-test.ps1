@@ -350,11 +350,23 @@ window.__errors = [];
     Assert ((Get-Text '#ui-dlg-title') -eq 'Where should checks run?' -and (Get-Text '#ui-dlg-body') -like '*GitHub*free*Azure*0 to *0.05*') 'Set up first offers GitHub or Azure, with their costs'
     Eval-Js "document.querySelector('#ui-dlg input[value=github]').click()" | Out-Null
     Invoke-Click '#ui-dlg [data-ui=ok]'
-    Wait-Js "document.getElementById('epm-wiz').style.display === 'flex'"
-    Assert (Eval-Js "document.getElementById('epm-wiz').style.display === 'flex'") 'Choosing GitHub opens its walkthrough'
-    Assert (-not (Eval-Js "document.getElementById('epm-wiz-noworker').hidden")) 'The walkthrough asks for the worker first'
-    Assert (Eval-Js "document.getElementById('epm-wiz-next').disabled") 'The walkthrough cannot go on without the worker'
-    Invoke-Click '#epm-wiz-close'
+    Wait-Js "(document.getElementById('ui-dlg-sub').textContent || '') === 'Step 1 of 4'"
+    Assert ((Get-Text '#ui-dlg-sub') -eq 'Step 1 of 4' -and (Eval-Js "document.getElementById('epm-wiz').style.display !== 'flex'")) 'Choosing GitHub without a worker connects Cloudflare first'
+    Eval-Js "document.getElementById('ui-dlg').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))" | Out-Null
+    Wait-Js "document.getElementById('ui-dlg').hidden"
+    Assert (Eval-Js "document.getElementById('epm-wiz').style.display !== 'flex'") 'Closing the Cloudflare walkthrough does not go on to GitHub'
+  }
+
+  Invoke-Flow 'Setup from Home' {
+    Invoke-Click '.nav-btn[data-go=home]'
+    Wait-Js "!!document.querySelector('#getting-started-list button[data-setup-goals]')"
+    Assert ((Get-Text '#getting-started-card') -like '*Connect the Cloudflare worker*') 'Home lists the Cloudflare worker as a setup step'
+    Assert ((Get-Text '#getting-started-t') -match '\d of \d') 'Home shows how far setup is'
+    Invoke-Click '#getting-started-list button[data-setup-goals]'
+    Wait-Js "!document.getElementById('ui-dlg').hidden"
+    Assert ((Get-Text '#ui-dlg-title') -eq 'Set up AppUpdater' -and (Get-Text '#ui-dlg [data-ui=ok]') -eq 'Start') 'Set up on Home opens the shared setup screen'
+    Invoke-Click '#ui-dlg [data-ui=cancel]'
+    Wait-Js "document.getElementById('ui-dlg').hidden"
   }
 
   Invoke-Flow 'Cloudflare connect' {

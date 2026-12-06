@@ -392,7 +392,6 @@ kbd{display:inline-flex;align-items:center;font:500 10.5px var(--font-m);color:v
 .side-card .tglrow{padding:6px 0;font-size:12.5px}
 .notice{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid rgba(var(--signal-rgb),.4);border-radius:8px;font:12px var(--font-m);color:var(--signal-2)}
 .notice span{flex:1}
-.demo-log{font:11.5px/1.9 var(--font-m)} .demo-log .ok{color:var(--ok)} .demo-log .warn{color:var(--warn)}
 /* Home queue */
 .queue{list-style:none;margin:0;padding:0;border:1px solid var(--edge);border-radius:8px;background:var(--panel);overflow:hidden}
 .queue:empty{display:none}
@@ -558,7 +557,6 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
 #ui-dlg-log{margin:6px 18px 0;height:auto;min-height:120px;max-height:46vh}
 #ui-dlg-log .ok{color:var(--ok)} #ui-dlg-log .warn{color:var(--warn)} #ui-dlg-log .bad{color:var(--bad)} #ui-dlg-log .step{color:var(--ink)} #ui-dlg-log .info{color:var(--faint)}
 .btn.danger-solid{background:var(--bad);border-color:var(--bad);color:#fff}
-.wk-value{margin:6px 0 8px 18px;font-size:12.5px;color:var(--dim)} .wk-value li{padding:1px 0}
 .wk-act{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--rule)}
 .wk-act b{display:block;font-size:12.5px} .wk-act small{display:block;color:var(--faint);font-size:11.5px}
 .wk-act.warn b{color:var(--warn)}
@@ -673,29 +671,11 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
             </div>
 
             <div class="side-card" id="getting-started-card" style="display:none">
-              <div class="side-h"><b>Getting started</b><span class="grow"></span>
+              <div class="side-h"><b id="getting-started-t">Getting started</b><span class="grow"></span>
                 <button class="linkbtn" id="getting-started-tour">Tour</button><button class="linkbtn dim" id="getting-started-dismiss">Dismiss</button></div>
               <div id="getting-started-list"></div>
             </div>
 
-            <!-- Building works fully standalone, so this is an invitation, not a gate. -->
-            <div class="side-card" id="connect-card" style="display:none">
-              <div class="side-h"><b>Live fleet view</b><span class="grow"></span><button class="linkbtn dim" id="connect-card-dismiss" title="Bring it back from Settings">Dismiss</button></div>
-              <p class="side-p">Connect a Cloudflare worker and the devices you deploy to report back:</p>
-              <ul class="wk-value">
-                <li>See which version each device has, and which installs failed</li>
-                <li>Self-updating apps check it for new versions</li>
-                <li>A password-protected status page you can open from anywhere</li>
-                <li>Vendor release checks for EPM report their results through it</li>
-              </ul>
-              <p class="side-p">Building works without it.</p>
-              <div style="display:flex;gap:8px"><button class="btn primary sm" id="connect-btn">Connect</button><button class="btn sm" id="connect-preview-btn">See an example</button></div>
-              <div id="connect-demo" style="display:none;margin-top:10px" class="demo-log">
-                <div><span class="ok">&#9679;</span> VLC media player <span class="dim">3.0.20 &rarr; 3.0.21 on 41 devices</span></div>
-                <div><span class="ok">&#9679;</span> 7-Zip <span class="dim">up to date</span></div>
-                <div><span class="warn">&#9679;</span> Notepad++ <span class="dim">last seen 4 min ago</span></div>
-              </div>
-            </div>
 
             <div class="side-h"><b>Activity</b><span class="grow"></span><button class="linkbtn" data-go="history">History</button></div>
             <div class="actlog" id="home-recent-activity"></div>
@@ -1008,8 +988,8 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
             </div>
             <div id="epm-main">
             <div class="tglrow" style="margin:0 0 6px"><div><b id="intune-status-t">Intune not connected</b><small id="intune-status">Connect your Intune tenant to see which versions your EPM policies already allow, and to add new ones once adding rules is on in Settings &rsaquo; Connections.</small></div>
-              <div style="display:flex;gap:8px"><button class="btn sm" id="intune-refresh" hidden>Refresh</button><button class="btn sm" id="intune-signout" hidden>Sign out</button>
-                <button class="btn sm primary" id="intune-signin">Connect Intune&hellip;</button><button class="btn sm" id="epm-screen-watch">Watch an app&hellip;</button><button class="btn sm" id="epm-fleet-setup">Set up&hellip;</button><button class="btn sm ghost" id="epm-guide">How EPM rules work</button></div></div>
+              <div style="display:flex;gap:8px;align-items:center"><button class="linkbtn" id="epm-guide">How EPM rules work</button><button class="btn sm" id="intune-refresh" hidden>Refresh</button>
+                <button class="btn sm" id="epm-screen-watch">Watch an app&hellip;</button><button class="btn sm primary" id="epm-fleet-setup">Set up&hellip;</button></div></div>
             <div id="epm-cover"></div>
             <div class="bsec" id="epm-runs-sec" hidden><div class="bsec-h"><span class="bsec-t">Runs</span><span class="bsec-rule"></span><span class="pmeta" id="epm-runs-meta"></span></div>
               <div class="runs" id="epm-runs"></div></div>
@@ -1079,7 +1059,8 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
                   <span class="cnum" id="epm-num">3</span>
                   <div><h3>Vendor release checks</h3><b id="epm-status-t" hidden>Not set up</b><small class="cline" id="epm-status">&nbsp;</small></div>
                   <div class="cacts"><span class="cpill" id="epm-pill"></span><button class="linkbtn" data-help="vendor-release-checks">Help &#8599;</button><button class="btn sm" id="epm-setup">Set up…</button></div>
-                  <p class="cline">A hosted machine on GitHub or Azure hashes each new release and checks who signed it, so EPM rules keep up. Nothing is downloaded to this PC.</p>
+                  <p class="cline">A fresh hosted machine downloads each new release, checks who signed it and takes its SHA-256, so EPM rules keep up. Nothing is downloaded to this PC.</p>
+                  <p class="cline" id="epm-runners"><b>GitHub</b>: free. New versions wait for you to click Add to Intune. Needs the Cloudflare worker. <b>Azure</b>: about $0 to $0.05 a month. Adds each verified version to Intune itself.</p>
                   <p class="cdep" id="epm-dep" hidden>Works best after Intune is connected, so new versions can be added.</p>
                   <div id="epm-code-box" class="tglrow" hidden><div><b>Enter this code on GitHub</b><small>The sign-in page has opened in your browser. The sign-in is used once to set up the repo and is not kept.</small></div><span class="epm-code" id="epm-code"></span></div>
                   <details class="cmore" id="epm-more"><summary>Details</summary>
@@ -1142,8 +1123,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
                   <div class="tglrow"><div><b>Colour-blind safe palette</b><small>Status colours readable for all common colour vision types, plus shapes so status is never colour-only.</small></div><button class="tgl" id="tgl-colorblind"></button></div>
                 </div>
                 <div class="sbox"><h3>Home &amp; guide</h3>
-                  <div class="tglrow"><div><b>Cloudflare card on Home</b><small>The "Not connected to Cloudflare" card and the fleet tip. Turn off if you work offline.</small></div><button class="tgl on" id="tgl-cf-advert"></button></div>
-                  <div class="tglrow"><div><b>Getting-started checklist</b><small>The "A few things to try" card on Home.</small></div><button class="tgl on" id="tgl-getting-started"></button></div>
+                  <div class="tglrow"><div><b>Getting-started checklist</b><small>The card on Home with your first build and the setup steps you chose.</small></div><button class="tgl on" id="tgl-getting-started"></button></div>
                   <div class="tglrow"><div><b>Fleet and Settings in the sidebar</b><small>Brings them back if they were hidden during the tour.</small></div><button class="tgl on" id="tgl-cf-nav"></button></div>
                   <div class="tglrow"><div><b>Guided tour</b><small>Walks through each screen and what it does.</small></div><button class="btn sm" id="settings-replay-tour">Replay</button></div>
                   <div class="tglrow"><div><b>Reset for first launch</b><small>Clears the first-launch flags. Reopen AppUpdater to see the guide as a new install would.</small></div><button class="btn danger sm" id="docs-reset-onboarding">Reset</button></div>
@@ -1478,7 +1458,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   function uiFieldHtml(f) {
     const id = 'ui-f-' + f.id;
     if (f.type === 'checks') return `<fieldset class="ui-choice" data-field="${f.id}">${f.label ? `<legend class="lbl">${escapeHtml(f.label)}</legend>` : ''}`
-      + f.options.map(o => `<label class="ui-opt"><input type="checkbox" name="${id}" value="${escapeHtml(o.value)}"${o.checked ? ' checked' : ''}><span><b>${escapeHtml(o.label)}</b></span></label>`).join('') + '</fieldset>';
+      + f.options.map(o => `<label class="ui-opt"><input type="checkbox" name="${id}" value="${escapeHtml(o.value)}"${o.checked ? ' checked' : ''}><span><b>${escapeHtml(o.label)}</b>${o.desc ? `<small>${escapeHtml(o.desc)}</small>` : ''}</span></label>`).join('') + '</fieldset>';
     if (f.type === 'choice') return `<fieldset class="ui-choice" data-field="${f.id}">${f.label ? `<legend class="lbl">${escapeHtml(f.label)}</legend>` : ''}`
       + f.options.map((o, n) => `<label class="ui-opt${o.danger ? ' danger' : ''}"><input type="radio" name="${id}" value="${escapeHtml(o.value)}"${(f.value ? f.value === o.value : n === 0) ? ' checked' : ''}>`
         + `<span><b>${escapeHtml(o.label)}</b>${o.desc ? `<small>${escapeHtml(o.desc)}</small>` : ''}</span></label>`).join('') + '</fieldset>';
@@ -1714,6 +1694,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     $$('[data-set-seg]').forEach(b => b.setAttribute('aria-current', String(b.dataset.setSeg === id)));
   }
   document.addEventListener('click', e => {
+    if (e.target.closest('[data-setup-goals]')) { epmSetupHub(setupGoals()); return; }
     const b = e.target.closest('[data-set-seg]'); if (b) setSettingsSeg(b.dataset.setSeg);
     const h = e.target.closest('[data-help]'); if (h) send('open-link', { url: 'https://github.com/Lyvvy-xyz/Appupdater#' + h.dataset.help });
   });
@@ -1733,6 +1714,9 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     });
     $('#epm-dep').hidden = !!cfg || !!intune.signedIn;
     $('#set-conn-dot').className = 'sdot ' + (next ? 'wn' : 'ok');
+    $('#epm-runners').hidden = !!cfg;
+    $('#epm-fleet-setup').hidden = !!(intune.signedIn && window._intuneWrite && intune.canWrite && cfg);
+    renderGettingStarted();
   }
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
@@ -1873,7 +1857,30 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   // One setup screen for keeping EPM rules current. Start runs each missing piece in order and tests it
   // before moving on; the screen comes back after each one with a tick or the reason it did not pass.
   const epmStateNow = () => new Promise(res => { window._epmStateWait = res; send('epm-state', {}); });
+  // Goals chosen on first open. Before anyone chose, Cloudflare counts, and EPM once part of it is connected.
+  function setupGoals() {
+    if (Array.isArray(window._setupGoals)) return window._setupGoals;
+    return ['fleet'].concat(intune.signedIn || (epmState && epmState.cfg) ? ['epm'] : []);
+  }
+  async function firstOpen() {
+    const v = await uiDialog({ title: 'What will you use AppUpdater for?', sub: 'Welcome', ok: 'Next', cancel: 'Just build for now', wide: true,
+      walk: { lead: 'Building Intune and PSADT packages is always on and needs no account. Tick anything else you want and AppUpdater sets it up with you, one step at a time. You can change this later in Settings \u203a Connections.' },
+      fields: [{ id: 'goals', type: 'checks', options: [
+        { value: 'fleet', checked: true, label: 'See which version each device runs',
+          desc: 'Devices report back after installing, self-updating apps get new versions, and a status page opens from anywhere. Needs a free Cloudflare account, about 5 minutes.' },
+        { value: 'epm', label: 'Keep EPM elevation rules current',
+          desc: 'See which versions your EPM policies allow, and get each new vendor release checked and ready to add. Needs Intune with EPM, then GitHub (free) or Azure (about $0 to $0.05 a month).' }] }] });
+    const goals = v ? v.goals : [];
+    window._setupGoals = goals; send('set-setup-goals', { goals });
+    renderGettingStarted();
+    if (goals.length) await epmSetupHub(goals);
+    startTour();
+  }
   async function runEpmSetupItem(id) {
+    if (id === 'cf') {
+      await openConnectWizard();
+      return window._workerUrl ? '' : 'The Cloudflare worker is not connected yet.';
+    }
     if (id === 'checks') {
       const runner = await chooseCheckMachine();
       if (!runner) return 'No check machine chosen yet.';
@@ -1904,23 +1911,25 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     }
     return '';
   }
-  async function epmSetupHub() {
+  async function epmSetupHub(goals = ['epm']) {
     let started = false, failed = '', reason = '';
+    const withCf = goals.includes('fleet');
     for (;;) {
-      const items = [
+      const cf = withCf ? [{ id: 'cf', title: 'Connect the Cloudflare worker', done: !!window._workerUrl, todo: 'Devices report which version they run; self-updating apps get new versions from it. Needs a free Cloudflare account.', ok: 'Connected.' }] : [];
+      const items = cf.concat(!goals.includes('epm') ? [] : [
         { id: 'intune', title: 'Connect Intune', done: intune.signedIn && intune.loaded, todo: 'See which versions your EPM policies already allow.', ok: `Connected as ${intune.account}.` },
         { id: 'write', title: 'Let AppUpdater add rules', done: !!(window._intuneWrite && intune.canWrite), todo: 'Add to Intune writes each new version and reads it back.', ok: 'On, with permission to change policies.' },
         { id: 'checks', title: 'Watch for new versions (optional)', done: !!(epmState && epmState.cfg),
           todo: 'A hosted machine, on GitHub or Azure, hashes each new release for you. Both fit in their free allowances.',
-          ok: `Running in ${epmState && epmState.cfg ? epmState.cfg.repo : ''}.` }];
+          ok: `Running in ${epmState && epmState.cfg ? epmState.cfg.repo : ''}.` }]);
       const next = items.find(x => !x.done), doneCount = items.filter(x => x.done).length;
-      const v = await uiDialog({ title: 'Keep EPM rules current', sub: next ? `${doneCount} of ${items.length} set up` : 'all set up', wide: true,
+      const v = await uiDialog({ title: withCf ? 'Set up AppUpdater' : 'Keep EPM rules current', sub: next ? `${doneCount} of ${items.length} set up` : 'all set up', wide: true,
         after: box => mountSubway(box, next ? next.id : 'overview'),
         ok: !next ? 'Done' : started ? (failed ? 'Try again' : 'Continue') : 'Start', cancel: !next ? '' : started ? 'Stop here' : 'Skip setup',
-        walk: { lead: 'Each new version of an installer needs its own rule. Start sets these up one at a time and tests each one before moving on. Building EPM rules needs none of them.',
+        walk: { lead: withCf ? 'Start sets these up one at a time and tests each one before moving on. Building packages needs none of them.' : 'Each new version of an installer needs its own rule. Start sets these up one at a time and tests each one before moving on. Building EPM rules needs none of them.',
           rows: items.map((x, i) => [x.done ? '✓' : x.id === failed ? '!' : String(i + 1), x.title, x.done ? x.ok : x.id === failed ? reason : x.todo, x.done ? 'ok' : x.id === failed ? 'warn' : '']),
-          note: next ? `Next: ${next.title}. You can also do each one later from App fleet › EPM or Settings.` : 'New versions now show up in App fleet › EPM, ready to add.' } });
-      if (!v || !next) { if (!v && next) toast('Setup paused', 'Pick it up again from App fleet › EPM › Set up.'); return; }
+          note: next ? `Next: ${next.title}. You can also do each one later from Home or Settings \u203a Connections.` : goals.includes('epm') ? 'New versions now show up in App fleet › EPM, ready to add.' : 'Devices show up in App fleet as they report in.' } });
+      if (!v || !next) { if (!v && next) toast('Setup paused', 'Pick it up again from Home or Settings \u203a Connections.'); renderGettingStarted(); return; }
       started = true;
       reason = await runEpmSetupItem(next.id);
       failed = reason ? next.id : '';
@@ -2555,8 +2564,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
           document.body.classList.toggle('colorblind-safe', !!payload.colorblindSafe);
           $('#tgl-release-check').classList.toggle('on', !!payload.releaseCheckEnabled);
           $('#tgl-nvd').classList.toggle('on', !!payload.nvdEnabled);
-          $('#tgl-cf-advert').classList.toggle('on', payload.showCloudflareAdvert !== false);
-          window._showCfAdvert = payload.showCloudflareAdvert !== false;
+          window._setupGoals = typeof payload.setupGoals === 'string' ? payload.setupGoals.split(',').filter(Boolean) : null;
           $('#tgl-getting-started').classList.toggle('on', payload.showGettingStarted !== false);
           window._showGettingStarted = payload.showGettingStarted !== false;
           $('#tgl-cf-nav').classList.toggle('on', payload.showCloudflareNav !== false);
@@ -2570,7 +2578,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
           if (form.SimplePkgTarget === 'epm' && $('#screen-build').classList.contains('on')) adviseEpmOnce();
           if (!payload.onboardingSeen && !window._tourAutoStarted) {
             window._tourAutoStarted = true;
-            setTimeout(startTour, 600);
+            setTimeout(firstOpen, 600);
           }
           $('#settings-version').textContent = 'AppUpdater v' + payload.version + ' - BUSL-1.1';
           $('#settings-release').textContent = payload.releaseInfo || '';
@@ -3055,7 +3063,6 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
       colorblindSafe: $('#tgl-colorblind').classList.contains('on'),
       releaseCheckEnabled: $('#tgl-release-check').classList.contains('on'),
       nvdEnabled: $('#tgl-nvd').classList.contains('on'),
-      showCloudflareAdvert: $('#tgl-cf-advert').classList.contains('on'),
       showGettingStarted: $('#tgl-getting-started').classList.contains('on'),
       showCloudflareNav: $('#tgl-cf-nav').classList.contains('on')
     });
@@ -3085,11 +3092,6 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   });
   $('#tgl-release-check').addEventListener('click', function(){ $('#tgl-release-check').classList.toggle('on'); saveSettingsNow(); flashSaved(); });
   $('#tgl-nvd').addEventListener('click', function(){ $('#tgl-nvd').classList.toggle('on'); saveSettingsNow(); flashSaved(); });
-  $('#tgl-cf-advert').addEventListener('click', function(){
-    $('#tgl-cf-advert').classList.toggle('on');
-    window._showCfAdvert = $('#tgl-cf-advert').classList.contains('on');
-    saveSettingsNow(); flashSaved(); renderFleet(lastFleet);
-  });
   $('#tgl-getting-started').addEventListener('click', function(){
     $('#tgl-getting-started').classList.toggle('on');
     window._showGettingStarted = $('#tgl-getting-started').classList.contains('on');
@@ -3236,7 +3238,6 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     { at: Date.now() - 172800e3, name: 'Finance-3F-HP4200 (demo)', id: 'demo-printer', event: 'deployed', target: 'Printer', profile: '&mdash;' }
   ];
   const selectedFleetIds = new Set();
-  window._showCfAdvert = true;
   window._showGettingStarted = true;
   window._showCfNav = true;
   function renderHomeStats(apps) {
@@ -3269,22 +3270,26 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     const card = $('#getting-started-card');
     if (!card) return;
     if (!window._showGettingStarted) { card.style.display = 'none'; return; }
+    const g = setupGoals(), cfg = epmState && epmState.cfg;
     const steps = [
       { done: lastFleet.length > 0, label: 'Build your first package', go: 'build' },
-      { done: (window._profiles || []).length > 0, label: 'Create a client profile for custom branding', go: 'profiles' },
-      { done: !!window._workerUrl, label: 'Connect to Cloudflare for a live fleet view (optional)', go: 'worker' }
-    ];
+      { done: (window._profiles || []).length > 0, label: 'Create a client profile for custom branding', go: 'profiles' }]
+      .concat(g.includes('fleet') ? [{ done: !!window._workerUrl, label: 'Connect the Cloudflare worker', setup: true }] : [])
+      .concat(g.includes('epm') ? [{ done: !!intune.signedIn, label: 'Connect Intune for EPM', setup: true },
+        { done: !!cfg, label: 'Turn on vendor release checks (GitHub or Azure)', setup: true }] : []);
     if (steps.every(s => s.done)) { card.style.display = 'none'; return; }
     card.style.display = 'block';
+    $('#getting-started-t').textContent = `Getting started \u00b7 ${steps.filter(s => s.done).length} of ${steps.length}`;
+    const setupLeft = steps.some(s => s.setup && !s.done);
     $('#getting-started-list').innerHTML = steps.map(s => `
-      <div class="tglrow" style="cursor:pointer" data-go="${s.go}" role="button" tabindex="0">
+      <div class="tglrow" style="cursor:pointer" ${s.setup ? 'data-setup-goals' : `data-go="${s.go}"`} role="button" tabindex="0">
         <div style="display:flex;align-items:center;gap:10px">
           <span style="width:18px;height:18px;border-radius:5px;border:1.5px solid ${s.done ? 'transparent' : 'var(--edge-hi)'};background:${s.done ? 'var(--grad)' : 'transparent'};display:grid;place-items:center;flex-shrink:0">
             ${s.done ? '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" style="stroke:var(--on-accent)" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg>' : ''}
           </span>
           <span style="font-size:12.5px;${s.done ? 'color:var(--faint);text-decoration:line-through' : ''}">${s.label}</span>
         </div>
-      </div>`).join('');
+      </div>`).join('') + (setupLeft ? '<div style="padding:8px 0 2px"><button class="btn primary sm" data-setup-goals>Set up\u2026</button></div>' : '');
   }
 
   const TOUR_STEPS = [
@@ -3307,12 +3312,12 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     { screen: 'fleet', selector: '#screen-fleet h2', title: 'App fleet', text: 'Every app you\'ve built, with its status. Select rows for bulk actions, or remove an app entirely from here. (Nothing built yet on this machine, so the rows below are example data - they\'ll disappear once you close this tour.)' },
     { screen: 'profiles', selector: '#profile-editor', title: 'Client profiles', text: 'Save a client\'s branding here - logo, banner, org name - then pick it at build time instead of re-entering it every time. The preview on the right shows exactly what a real build will look like; click directly on the logo, banner, or text to edit it.' },
     { screen: 'history', selector: '#screen-history h2', title: 'History', text: 'Every build, deploy-mark, and removal is logged here automatically, most recent first. (Same as Fleet - what\'s showing now is example data since nothing\'s happened here yet.)' },
-    { screen: 'worker', selector: '#worker-connect-card', title: 'Connect to Cloudflare?', text: 'Optional. Connecting gets you a live fleet view that updates as devices check in, automatic update checks, and a password-protected status page. You can always change this later from Docs & Help.', type: 'cf-choice' },
+    { screen: 'worker', selector: '#worker-connect-card', goals: true, title: 'Connections', text: 'Cloudflare, Intune and vendor release checks are set up here, in order, each with a Help link to the guide. The next one is outlined, and what you skipped on first open can be set up here any time.', type: 'cf-choice' },
     { screen: 'docs', selector: '#screen-docs h1', title: 'Docs & help', text: 'Come back here any time for how each screen works. The tour can be replayed from Settings.' }
   ];
   let tourIndex = 0;
   function tourStepsForCurrentNav() {
-    return TOUR_STEPS.filter(s => window._showCfNav !== false || s.screen !== 'fleet');
+    return TOUR_STEPS.filter(s => (window._showCfNav !== false || s.screen !== 'fleet') && (!s.goals || setupGoals().length));
   }
   function startTour() {
     window._tourActive = true;
@@ -3548,7 +3553,10 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   $('#epm-setup').addEventListener('click', async () => {
     const runner = await chooseCheckMachine();
     if (runner === 'azure') { if (await openAzureSetup()) send('epm-state', {}); }
-    else if (runner === 'github') openEpmWizard();
+    else if (runner === 'github') {
+      if (!window._workerUrl) await openConnectWizard();
+      if (window._workerUrl) openEpmWizard();
+    }
   });
   $('#epm-azure-remove').addEventListener('click', removeAzureAgent);
   $('#epm-azure-pricing').addEventListener('click', () => send('open-azure-pricing', {}));
@@ -3597,22 +3605,18 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     paintFleet();
     renderHomeStats(lastFleet);
     renderGettingStarted();
-    const connectCard = $('#connect-card'), workerStatus = $('#worker-status');
+    const workerStatus = $('#worker-status');
     if (window._workerUrl) {
-      connectCard.style.display = 'none';
       workerStatus.innerHTML = `<span style="display:flex;align-items:center;gap:10px"><span style="width:8px;height:8px;border-radius:50%;background:var(--ok)"></span><span style="font-family:var(--font-m);font-size:12px;color:var(--ok)">${escapeHtml(window._workerUrl)}</span></span>`;
       $('#worker-on').hidden = false; $('#worker-off').hidden = true;
     } else {
-      connectCard.style.display = window._showCfAdvert ? 'block' : 'none';
       workerStatus.innerHTML = '';
       $('#worker-on').hidden = true; $('#worker-off').hidden = false;
     }
     updateConnCards();
   }
   function fleetEmptyHtml() {
-    const cf = !window._workerUrl && window._showCfAdvert
-      ? ` <button class="linkbtn" data-go="worker">Connect a worker</button> to see devices check in as well. <button class="linkbtn dim" data-fleet-advert-dismiss>Hide this</button>` : '';
-    return `<tr><td class="empty-cell" colspan="7">No apps tracked yet. <button class="linkbtn" data-go="build">Build a package</button> and it appears here.${cf}</td></tr>`;
+    return `<tr><td class="empty-cell" colspan="7">No apps tracked yet. <button class="linkbtn" data-go="build">Build a package</button> and it appears here.</td></tr>`;
   }
   let fleetView = 'all';
   const fleetViews = [
@@ -3739,13 +3743,6 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
         { value: 'everything', label: 'Stop tracking it and clean up this PC', desc: `Also deletes, on this PC only: its scheduled tasks, the "Update ${name}" desktop shortcut, its ProgramData folder and its build output.\nDevices that already have it are not affected.`, danger: true }] }]
       }).then(v => { if (v) send('remove-from-fleet', { id, mode: v.mode }); });
     }
-    if (e.target.closest('[data-fleet-advert-dismiss]')) {
-      window._showCfAdvert = false;
-      $('#tgl-cf-advert').classList.remove('on');
-      send('dismiss-cloudflare-advert', {});
-      paintFleet();
-      toast('Hidden', 'Bring it back any time from Worker & settings.');
-    }
   });
   document.addEventListener('change', e => {
     const cb = e.target.closest('[data-select]');
@@ -3801,17 +3798,6 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   }
   if ($('#fleet-filter')) $('#fleet-filter').addEventListener('input', paintFleet);
 
-  $('#connect-preview-btn').addEventListener('click', () => {
-    const demo = $('#connect-demo');
-    demo.style.display = demo.style.display === 'none' ? 'block' : 'none';
-  });
-  $('#connect-card-dismiss').addEventListener('click', () => {
-    window._showCfAdvert = false;
-    $('#tgl-cf-advert').classList.remove('on');
-    send('dismiss-cloudflare-advert', {});
-    renderFleet(lastFleet);
-    toast('Hidden', 'Bring it back any time from Worker & settings.');
-  });
   $('#getting-started-dismiss').addEventListener('click', () => {
     window._showGettingStarted = false;
     $('#tgl-getting-started').classList.remove('on');
@@ -4091,7 +4077,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     $('#epm-runs').innerHTML = runs.map(r => `<div class="run"><b>${escapeHtml(new Date(r.at).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' }))}</b>`
       + ([].concat(r.items || []).map(it => { const m = mark[it.status] || ['', '\u00b7']; return `<div class="ri ${m[0]}"><i>${m[1]}</i><span>${escapeHtml(it.name)}: ${escapeHtml(it.note || it.status)}</span></div>`; }).join('') || '<div class="ri"><i>\u2013</i><span>No apps watched yet.</span></div>') + '</div>').join('');
     $('#epm-screen-watch').hidden = !s.cfg;
-    $('#intune-signin').hidden = intune.signedIn; $('#intune-signout').hidden = $('#intune-refresh').hidden = !intune.signedIn;
+    $('#intune-refresh').hidden = !intune.signedIn;
     $('#intune-set-connect').hidden = intune.signedIn; $('#intune-set-out').hidden = $('#intune-set-open').hidden = !intune.signedIn;
     $('#intune-set-t').textContent = intune.signedIn ? `Connected as ${intune.account || 'your account'}` : 'Not connected';
     $('#intune-set-s').textContent = intune.signedIn
@@ -4147,7 +4133,6 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     send('intune-signin', {});
     await closed;
   }
-  $('#intune-signin').addEventListener('click', openIntuneWizard);
   $('#intune-set-connect').addEventListener('click', openIntuneWizard);
   $('#epm-fleet-setup').addEventListener('click', () => epmSetupHub());
   $('#epm-empty-setup').addEventListener('click', () => epmSetupHub());
@@ -4163,7 +4148,6 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   });
   $('#intune-set-out').addEventListener('click', () => send('intune-signout', {}));
   $('#intune-set-open').addEventListener('click', () => showFleetEpm(false));
-  $('#intune-signout').addEventListener('click', () => send('intune-signout', {}));
   $('#intune-refresh').addEventListener('click', () => { $('#intune-status').textContent = 'Reading your EPM policies…'; send('intune-read', {}); });
   $('#epm-screen-watch').addEventListener('click', () => { goTo('worker'); if (epmState && !epmState.cfg) openEpmWizard(); else { $('#epm-more').open = $('#epm-add').open = true; $('#epm-section').scrollIntoView({ block: 'start' }); } });
   $('#fleet-epm').addEventListener('click', e => {
@@ -4244,7 +4228,6 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     send('worker-action', payload);
   }
   $('#worker-acts').addEventListener('click', e => { const b = e.target.closest('[data-worker-act]'); if (b) runWorkerAction(b.dataset.workerAct); });
-  $('#connect-btn').addEventListener('click', () => { goTo('worker'); openConnectWizard(); });
   $('#btn-worker-connect').addEventListener('click', () => openConnectWizard());
   $('#btn-open-status').addEventListener('click', () => send('open-status-dashboard', {}));
 
@@ -5734,11 +5717,11 @@ $_result.ok = $true
                 colorblindSafe = [bool]$config.ColorblindSafe
                 releaseCheckEnabled = -not [bool]$config.DisableReleaseCheck
                 nvdEnabled = [bool]$config.NvdLookups
-                showCloudflareAdvert = -not [bool]$config.HideCloudflareAdvert
                 showGettingStarted = -not [bool]$config.HideGettingStarted
                 showCloudflareNav = -not [bool]$config.HideCloudflareNav
                 onboardingSeen = [bool]$config.OnboardingSeen
                 intuneSuggested = [bool]$config.IntuneSuggested
+                setupGoals = if ($config.ContainsKey('SetupGoals')) { [string]$config.SetupGoals } else { $null }
                 intuneWrite = [bool]$config.IntuneWriteEnabled
                 modeExplainerSeen = [bool]$config.ModeExplainerSeen
                 version = $global:Version
@@ -5759,15 +5742,14 @@ $_result.ok = $true
               $config.ColorblindSafe = [bool]$msg.payload.colorblindSafe
               $config.DisableReleaseCheck = -not [bool]$msg.payload.releaseCheckEnabled
               $config.NvdLookups = [bool]$msg.payload.nvdEnabled
-              $config.HideCloudflareAdvert = -not [bool]$msg.payload.showCloudflareAdvert
               $config.HideGettingStarted = -not [bool]$msg.payload.showGettingStarted
               $config.HideCloudflareNav = -not [bool]$msg.payload.showCloudflareNav
               $ok = Save-PersistedConfig -Config $config
               Send-ToPage $wv 'settings-saved' @{ ok = $ok }
               Send-ToPage $wv 'fleet-data' (Get-FleetPayload -Config $config)
             }
-            'dismiss-cloudflare-advert' {
-              $config.HideCloudflareAdvert = $true
+            'set-setup-goals' {
+              $config.SetupGoals = (@($msg.payload.goals) | Where-Object { $_ -in 'fleet', 'epm' }) -join ','
               [void](Save-PersistedConfig -Config $config)
             }
             'dismiss-getting-started' {
@@ -5785,6 +5767,7 @@ $_result.ok = $true
             'reset-onboarding' {
               $config.OnboardingSeen = $false
               $config.ModeExplainerSeen = $false
+              $config.Remove('SetupGoals')
               [void](Save-PersistedConfig -Config $config)
             }
             'client-error' {
