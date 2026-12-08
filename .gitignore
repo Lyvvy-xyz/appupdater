@@ -10,3 +10,6 @@ PSAppDeployToolkit/
 .vscode/
 Temp/
 __pycache__/
+WebView2Loader.dll
+appupdater.ico
+wv2/
