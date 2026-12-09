@@ -13,3 +13,12 @@ __pycache__/
 WebView2Loader.dll
 appupdater.ico
 wv2/
+# Secrets: recovery bundles hold worker tokens; signing certificates and keys
+*.aurb
+*.pfx
+*.p12
+*.pem
+*.key
+.env
+.env.*
+*.bak
