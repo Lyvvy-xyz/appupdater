@@ -894,6 +894,42 @@ function Start-Process {
   $captured = Get-BuildFunctionSource
   Assert ($captured -match 'function Invoke-SimpleBuildCore' -and $captured -match 'function ConvertTo-PSDQ' -and $captured -match 'function Test-PSSyntaxErrors') 'Runspace includes transitive build dependencies'
   Assert ($captured -notmatch 'function Show-WpfAppForm') 'Build runspace excludes legacy interactive forms'
+  & {
+    function Get-LicenceTerms { @{ StoreId = 11; ProductId = 22; BuyUrl = ''; FreeApps = 3; GraceDays = 14; RecheckHours = 24; Api = 'https://example.invalid' } }
+    $now = [datetime]'2027-01-10T12:00:00Z'
+    $good = [pscustomobject]@{ valid = $true; activated = $true; error = $null
+      license_key = [pscustomobject]@{ status = 'active'; expires_at = '2027-06-01T00:00:00.000000Z'; activation_limit = 2; activation_usage = 1 }
+      instance = [pscustomobject]@{ id = 'inst-1' }; meta = [pscustomobject]@{ store_id = 11; product_id = 22; customer_email = 'a@example.com' } }
+    $r = Read-LicenceReply $good activate -Now $now
+    Assert ($r.ok -and $r.licence.instanceId -eq 'inst-1' -and $r.licence.seats -eq 2) 'Licence activation reply for this product is accepted'
+    $lic = $r.licence
+    Assert ((Get-LicenceState $lic -Now $now) -eq 'active') 'Freshly checked licence is active'
+    Assert ((Get-LicenceState $lic -Now $now.AddDays(13)) -eq 'active') 'Licence stays active offline inside the grace period'
+    Assert ((Get-LicenceState $lic -Now $now.AddDays(15)) -eq 'unchecked') 'Licence needs a check after the grace period'
+    Assert ((Get-LicenceState $lic -Now $now.AddDays(-1)) -eq 'unchecked') 'A check dated in the future does not count'
+    Assert ((Get-LicenceState $lic -Now ([datetime]'2027-06-02T00:00:00Z')) -eq 'expired') 'Licence past its end date is expired'
+    Assert ((Get-LicenceState $null) -eq 'none' -and (Get-LicenceState @{}) -eq 'none') 'No licence reads as none'
+    Assert ((Get-LicenceState @{ instanceId = 'x'; refused = 'disabled' }) -eq 'refused') 'Refused key stays refused'
+
+    $other = $good.PSObject.Copy(); $other.meta = [pscustomobject]@{ store_id = 11; product_id = 99 }
+    $r = Read-LicenceReply $other validate -Now $now
+    Assert (-not $r.ok -and $r.refused) 'Key for another product is refused'
+    $off = $good.PSObject.Copy(); $off.license_key = [pscustomobject]@{ status = 'disabled' }
+    Assert (-not (Read-LicenceReply $off validate).ok) 'Disabled key is refused'
+    $no = Read-LicenceReply ([pscustomobject]@{ valid = $false; error = 'license_key not found.' }) validate
+    Assert (-not $no.ok -and $no.refused -and $no.message -eq 'license_key not found.') 'Server refusal carries its reason'
+    $none = Read-LicenceReply $null validate
+    Assert (-not $none.ok -and -not $none.refused) 'No answer is not a refusal, so the grace period keeps running'
+    Assert ((Read-LicenceReply ([pscustomobject]@{ deactivated = $true }) deactivate).ok) 'Seat release reply is accepted'
+
+    $store = @{ a = @{}; b = @{}; c = @{} }
+    Assert (-not (Get-BuildLicenceBlock -Store @{ a = @{}; b = @{} } -AppId 'c' -State 'none')) 'Free edition builds a third app'
+    Assert (-not (Get-BuildLicenceBlock -Store $store -AppId 'b' -State 'none')) 'Free edition rebuilds a remembered app'
+    Assert ((Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'none') -match 'up to 3 apps') 'Free edition stops at a fourth app'
+    Assert ((Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'expired') -match 'expired') 'Expired licence stops a new app'
+    Assert ((Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'unchecked') -match '14 days') 'Unchecked licence stops a new app'
+    Assert (-not (Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'active')) 'Active licence builds any number of apps'
+  }
   Microsoft.PowerShell.Utility\Write-Host 'All reliability checks passed.'
   $passed = $true
 } finally {

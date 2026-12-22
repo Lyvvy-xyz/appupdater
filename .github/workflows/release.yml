@@ -29,6 +29,14 @@ jobs:
           # The release notes list the commits since the previous release tag.
           fetch-depth: 0
 
+      # A release without the store and product ids would refuse every licence key, and one without a Licensor names no seller.
+      - name: Refuse a release with no licence store set
+        run: |
+          if grep -qE 'StoreId = 0;|ProductId = 0;' host.ps1 || grep -q '<Licensor legal name>' LICENSE; then
+            echo "Set StoreId and ProductId in Get-LicenceTerms and the Licensor in LICENSE before releasing." >&2
+            exit 1
+          fi
+
       # Stable asset name so .../releases/latest/download/AppUpdater.ps1 always works.
       - name: Publish AppUpdater.ps1 if this version is unreleased
         env:

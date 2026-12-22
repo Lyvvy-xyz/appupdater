@@ -2,14 +2,17 @@ Business Source License 1.1
 
 Parameters
 
-Licensor:             Lyvvy-xyz
-Licensed Work:        AppUpdater v50.9.0 or later.
-                      The Licensed Work is (c) 2026 Lyvvy-xyz
+Licensor:             <Licensor legal name>
+Licensed Work:        AppUpdater v53.0.0 or later.
+                      The Licensed Work is (c) 2026 <Licensor legal name>
 Additional Use Grant: You may make production use of the Licensed Work for
-                      your own internal IT administration and device management
-                      purposes, provided your use does not include offering the
-                      Licensed Work to third parties as a hosted or embedded
-                      service.
+                      your own internal IT administration and device
+                      management purposes to package no more than three (3)
+                      distinct applications. Production use for more
+                      applications requires a commercial licence purchased
+                      from the Licensor. In every case your use must not
+                      include offering the Licensed Work to third parties as
+                      a hosted or embedded service.
 Change Date:          2030-05-27
 Change License:       GNU General Public License Version 2.0 or later
 

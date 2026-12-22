@@ -8,7 +8,7 @@ Builds deployment-ready packages from `.exe`, `.msi`, `.msix` and portable `.zip
 
 <br/>
 
-![Version](https://img.shields.io/badge/version-52.5.1-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-53.0.0-blue?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-informational?style=flat-square&logo=windows&logoColor=white)
 ![PowerShell](https://img.shields.io/badge/PowerShell-5.1%2B-blue?style=flat-square&logo=powershell&logoColor=white)
 ![Intune](https://img.shields.io/badge/Microsoft-Intune-0078d4?style=flat-square&logo=microsoft&logoColor=white)
@@ -28,7 +28,7 @@ Builds deployment-ready packages from `.exe`, `.msi`, `.msix` and portable `.zip
 
 <br/>
 
-[Overview](#overview) · [See it in action](#see-it-in-action) · [Why AppUpdater](#why-appupdater) · [How it works](#how-it-works) · [Quick Start](#quick-start) · [The Interface](#the-interface) · [Building a Package](#building-a-package) · [EPM rules](#endpoint-privilege-management-epm) · [Cloudflare Mode](#cloudflare-mode) · [Security](#security) · [Reference](#reference)
+[Overview](#overview) · [See it in action](#see-it-in-action) · [Why AppUpdater](#why-appupdater) · [How it works](#how-it-works) · [Quick Start](#quick-start) · [The Interface](#the-interface) · [Building a Package](#building-a-package) · [EPM rules](#endpoint-privilege-management-epm) · [Cloudflare Mode](#cloudflare-mode) · [Security](#security) · [Reference](#reference) · [Licence and pricing](#licence-and-pricing)
 
 </div>
 
@@ -1031,6 +1031,7 @@ It doesn't need admin rights. When it isn't elevated, it sets `APPUPDATER_NO_ELE
 - **One copy per machine** — a second copy says *AppUpdater is already running* and closes
 - **Windows-only** — depends on WPF, NTFS ACLs, DPAPI, and Windows Credential Manager; not portable to other platforms
 - **Cloud requires internet** — the offline build path is fully functional, but dashboard, telemetry, and manifest sync are unavailable without connectivity
+- **AppUpdater.ps1 is not Authenticode-signed** — where policy requires signed scripts, run `Unblock-File .\AppUpdater.ps1` after downloading and launch it with `powershell -ExecutionPolicy Bypass -File .\AppUpdater.ps1`, or sign it with your organisation's own certificate
 - **Generated scripts are not Authenticode-signed** — NTFS ACL enforcement is the only code integrity control on the deployment share
 - **Vulnerability data is advisory** — CISA does not list affected versions and NVD's product data has gaps, so a clean result does not prove a version is safe
 - **Removing older versions** runs only MSI removals and the vendor's own quiet uninstall command; other uninstallers are left in place
@@ -1041,20 +1042,27 @@ It doesn't need admin rights. When it isn't elevated, it sets `APPUPDATER_NO_ELE
 
 ---
 
-## License
-
-AppUpdater is licensed under the **[Business Source License 1.1](LICENSE)** (BUSL-1.1).
+## Licence and pricing
 
 | | |
 |---|---|
-| **Licensor** | Lyvvy-xyz |
-| **Source available** | Yes — free to view, modify, and use for non-production purposes |
-| **Internal IT use** | Permitted — use freely for your own device management |
-| **Hosted / embedded resale** | Not permitted without a commercial licence |
-| **Change Date** | 2030-05-27 — converts to GPL 2.0+ on this date |
+| **Free edition** | Package up to **3 apps** for your own organisation, with every feature. Rebuilding those apps stays free |
+| **Licensed** | **US$199 per admin seat per year**, any number of apps. A seat is one PC where AppUpdater is activated |
+| **Hosted or embedded resale** | Not permitted under either |
 
-> [!NOTE]
-> The full licence text is in the [LICENSE](LICENSE) file. In short: you can use AppUpdater freely for internal IT administration. You cannot offer it as a hosted service or embedded product to third parties. On 27 May 2030 the licence automatically converts to GPL 2.0 and becomes fully open source.
+### Activating a licence
+
+1. Buy a licence; the key arrives in your purchase email.
+2. Open **Settings › This PC › Licence**, paste the key and choose **Activate**. This PC now uses one seat.
+3. To move the seat to another PC, choose **Release this seat** first.
+
+AppUpdater checks the key with the licence server once a day while **Online lookups** is on, and **Check now** checks it at any time. A licence keeps working for **14 days** without a check, so builds carry on offline. After that, or once the licence ends, the apps you already package keep rebuilding and new apps wait for a check or a renewal.
+
+The key is stored in Windows Credential Manager. The only data sent to the licence server is the key and the PC name.
+
+### Licence terms
+
+AppUpdater 53.0.0 and later are licensed under the **[Business Source License 1.1](LICENSE)** with the free edition above as its Additional Use Grant. Each version converts to GPL 2.0 or later on its Change Date or the fourth anniversary of its release, whichever comes first. Versions before 53.0.0 keep the terms they were released under.
 
 ---
 

@@ -46,6 +46,8 @@ $env:ProgramData = Join-Path $testRoot 'ProgramData'
 $env:LOCALAPPDATA = Join-Path $testRoot 'LocalAppData'
 New-Item -ItemType Directory -Path (Join-Path $env:ProgramData 'AppUpdater'), $env:LOCALAPPDATA -Force | Out-Null
 $seed = @{ OfflineMode = $true; WorkerURL = ''; ManifestToken = ''; OrgName = 'Test organisation'; OnboardingSeen = $true; DisableReleaseCheck = $true }
+# A licence checked just now, so the builds below are not held to the free edition's app limit.
+$seed.Licence = @{ instanceId = 'click-test'; validatedAt = (Get-Date).ToUniversalTime().ToString('o'); expiresAt = ''; customer = 'click-test@example.com'; seats = 1; seatsUsed = 1 }
 $configFile = Join-Path $env:ProgramData 'AppUpdater/.appupdater-config'
 $seed | ConvertTo-Json | Set-Content -LiteralPath $configFile -Encoding UTF8
 
@@ -418,6 +420,8 @@ window.__errors = [];
   Invoke-Flow 'In-app dialogs' {
     Invoke-Click '.nav-btn[data-go=worker]'
     Invoke-Click '[data-set-seg=pc]'
+    Wait-Js "document.getElementById('licence-status').textContent.indexOf('Licensed to click-test@example.com') === 0"
+    Assert ((Eval-Js "document.getElementById('licence-enter').hidden && !document.getElementById('btn-licence-release').hidden") -eq $true) 'Licence card shows the active licence and offers to release the seat'
     Invoke-Click '#btn-export-recovery'
     Wait-Js "!!document.getElementById('ui-f-pass')"
     Write-Field '#ui-f-pass' 'abcdefgh'; Write-Field '#ui-f-again' 'abcdefgx'
