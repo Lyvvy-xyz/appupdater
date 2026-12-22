@@ -4576,10 +4576,16 @@ function Read-LicenceReply {
   $status = [string]$Reply.license_key.status
   if ($status -ne 'active') { return @{ ok = $false; refused = $true; message = "This key is $status." } }
   $expires = ''
-  if ($Reply.license_key.expires_at) { $expires = ([datetimeoffset][string]$Reply.license_key.expires_at).UtcDateTime.ToString('o') }
+  if ($Reply.license_key.expires_at) { $expires = (ConvertTo-LicenceUtc $Reply.license_key.expires_at).ToString('o') }
   return @{ ok = $true; licence = @{
     instanceId = [string]$Reply.instance.id; validatedAt = $Now.ToUniversalTime().ToString('o'); expiresAt = $expires
     customer = [string]$Reply.meta.customer_email; seats = [int]$Reply.license_key.activation_limit; seatsUsed = [int]$Reply.license_key.activation_usage } }
+}
+
+function ConvertTo-LicenceUtc($Value) {
+  # PowerShell 7 reads ISO dates in JSON as DateTime; Windows PowerShell 5.1 leaves them as strings.
+  if ($Value -is [datetime]) { return $Value.ToUniversalTime() }
+  ([datetimeoffset]::Parse([string]$Value, [Globalization.CultureInfo]::InvariantCulture)).UtcDateTime
 }
 
 function Get-LicenceState {
@@ -4589,19 +4595,20 @@ function Get-LicenceState {
   if (-not $Licence -or -not $Licence.instanceId) { return 'none' }
   if ($Licence.refused) { return 'refused' }
   $utc = $Now.ToUniversalTime()
-  if ($Licence.expiresAt -and $utc -ge ([datetimeoffset][string]$Licence.expiresAt).UtcDateTime) { return 'expired' }
+  if ($Licence.expiresAt -and $utc -ge (ConvertTo-LicenceUtc $Licence.expiresAt)) { return 'expired' }
   if (-not $Licence.validatedAt) { return 'unchecked' }
-  $checked = ([datetimeoffset][string]$Licence.validatedAt).UtcDateTime
+  $checked = ConvertTo-LicenceUtc $Licence.validatedAt
   # A check dated in the future means the clock or the file was changed; it does not count.
   if ($checked -gt $utc.AddMinutes(5) -or ($utc - $checked).TotalDays -gt $terms.GraceDays) { return 'unchecked' }
   return 'active'
 }
 
 function Get-BuildLicenceBlock {
-  # Returns why a build may not start, or '' when it may. Rebuilding a remembered app is always allowed.
-  param([hashtable]$Store, [string]$AppId, [string]$State)
+  # Returns why a build may not start, or '' when it may. Rebuilding a remembered app is always allowed,
+  # and printer packages are never remembered as apps, so they are never counted or held back.
+  param([hashtable]$Store, [string]$AppId, [string]$State, [string]$Kind = 'App')
   $terms = Get-LicenceTerms
-  if ($State -eq 'active' -or -not $AppId -or $Store.ContainsKey($AppId) -or $Store.Count -lt $terms.FreeApps) { return '' }
+  if ($State -eq 'active' -or $Kind -eq 'Printer' -or -not $AppId -or $Store.ContainsKey($AppId) -or $Store.Count -lt $terms.FreeApps) { return '' }
   $where = 'Settings > This PC > Licence'
   switch ($State) {
     'expired'   { "Your AppUpdater licence has expired. Renew it, then choose Check now in $where." }
@@ -5104,14 +5111,14 @@ try {
               Send-ToPage $wv 'history-data' @{ events = $hist }
             }
             'build-package' {
-              $_block = Get-BuildLicenceBlock -Store (Get-AppMemory) -AppId ([string]$msg.payload.AppID) -State (Get-LicenceState (ConvertTo-PlainHashtable $config.Licence))
+              $_block = Get-BuildLicenceBlock -Store (Get-AppMemory) -AppId ([string]$msg.payload.AppID) -Kind ([string]$msg.payload.PackageKind) -State (Get-LicenceState (ConvertTo-PlainHashtable $config.Licence))
               if ($_block) { throw $_block }
               Start-PackageBuildJob -Wv $wv -Config $config -FormData (ConvertTo-HashtableShallow $msg.payload)
             }
             'get-licence' {
               Send-ToPage $wv 'licence-data' (Get-LicencePayload -Config $config)
               $lic = ConvertTo-PlainHashtable $config.Licence
-              $age = if ($lic -and $lic.validatedAt) { ((Get-Date).ToUniversalTime() - ([datetimeoffset][string]$lic.validatedAt).UtcDateTime).TotalHours } else { [double]::MaxValue }
+              $age = if ($lic -and $lic.validatedAt) { ((Get-Date).ToUniversalTime() - (ConvertTo-LicenceUtc $lic.validatedAt)).TotalHours } else { [double]::MaxValue }
               if ($lic -and $lic.instanceId -and -not $lic.refused -and -not $config.DisableReleaseCheck -and -not $script:LicenceRechecked -and $age -ge (Get-LicenceTerms).RecheckHours) {
                 $script:LicenceRechecked = $true
                 Send-ToPage $wv 'licence-recheck' @{}

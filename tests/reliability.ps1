@@ -908,6 +908,8 @@ function Start-Process {
     Assert ((Get-LicenceState $lic -Now $now.AddDays(15)) -eq 'unchecked') 'Licence needs a check after the grace period'
     Assert ((Get-LicenceState $lic -Now $now.AddDays(-1)) -eq 'unchecked') 'A check dated in the future does not count'
     Assert ((Get-LicenceState $lic -Now ([datetime]'2027-06-02T00:00:00Z')) -eq 'expired') 'Licence past its end date is expired'
+    $parsed = @{ instanceId = 'inst-1'; validatedAt = [datetime]::SpecifyKind([datetime]'2027-01-10T12:00:00', 'Utc'); expiresAt = '' }
+    Assert ((Get-LicenceState $parsed -Now $now.AddDays(1)) -eq 'active') 'Licence dates read back as DateTime still count'
     Assert ((Get-LicenceState $null) -eq 'none' -and (Get-LicenceState @{}) -eq 'none') 'No licence reads as none'
     Assert ((Get-LicenceState @{ instanceId = 'x'; refused = 'disabled' }) -eq 'refused') 'Refused key stays refused'
 
@@ -929,6 +931,7 @@ function Start-Process {
     Assert ((Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'expired') -match 'expired') 'Expired licence stops a new app'
     Assert ((Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'unchecked') -match '14 days') 'Unchecked licence stops a new app'
     Assert (-not (Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'active')) 'Active licence builds any number of apps'
+    Assert (-not (Get-BuildLicenceBlock -Store $store -AppId 'printer-1' -State 'none' -Kind 'Printer')) 'Printer packages are not held to the app limit'
   }
   Microsoft.PowerShell.Utility\Write-Host 'All reliability checks passed.'
   $passed = $true
