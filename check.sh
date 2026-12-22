@@ -42,7 +42,8 @@ fi
 echo
 echo "== PS Send-ToPage events vs JS 'case' handlers =="
 grep -oP "Send-ToPage\s+\\\$\w+\s+'[a-z0-9-]+'" host.ps1 | grep -oP "'[a-z0-9-]+'" | tr -d "'" | sort -u > "$tmp/ps_sends.txt" || true
-grep -oP "case '[a-z0-9-]+':" "$tmp/ui.js" | sed -E "s/case '//;s/'://" | sort -u > "$tmp/js_handles.txt" || true
+# An event counts as handled by a switch case or by an awaited waitFor('event').
+grep -oP "case '[a-z0-9-]+':|waitFor\('[a-z0-9-]+'" "$tmp/ui.js" | grep -oP "'[a-z0-9-]+'" | tr -d "'" | sort -u > "$tmp/js_handles.txt" || true
 dead_events=$(comm -23 "$tmp/ps_sends.txt" "$tmp/js_handles.txt")
 if [ -n "$dead_events" ]; then
   echo "INFO: PS sends these events but JS has no handler (UI never updates for them):"
