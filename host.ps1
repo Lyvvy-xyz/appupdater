@@ -1100,11 +1100,10 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
                 <p class="set-lead">Settings that stay on this machine.</p>
                 <div class="sbox" id="licence-box"><h3>Licence<button class="linkbtn" data-help="licence-and-pricing">Help &#8599;</button></h3>
                   <div class="bnote" id="licence-status" style="padding:8px 0">Loading&hellip;</div>
-                  <div class="tglrow" id="licence-enter"><div><b><label for="f-licence-key">Licence key</label></b><small>From your purchase email. Activating uses one seat for this PC.</small></div>
+                  <div class="tglrow" id="licence-enter"><div><b><label for="f-licence-key">Licence key</label></b><small>From your licence email. It is checked on this PC; nothing is sent anywhere.</small></div>
                     <div style="display:flex;gap:8px"><input class="field mono" id="f-licence-key" autocomplete="off" spellcheck="false" style="max-width:300px;height:30px"><button class="btn sm" id="btn-licence-activate">Activate</button></div></div>
                   <div style="display:flex;gap:8px;flex-wrap:wrap;padding:10px 0">
-                    <button class="btn sm" id="btn-licence-check" hidden>Check now</button>
-                    <button class="btn sm ghost" id="btn-licence-release" hidden>Release this seat</button>
+                    <button class="btn sm ghost" id="btn-licence-remove" hidden>Remove key</button>
                     <button class="btn sm" id="btn-licence-buy" style="margin-left:auto" hidden>Buy a licence</button>
                   </div>
                 </div>
@@ -2516,12 +2515,8 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
         case 'licence-data': renderLicence(payload); break;
         case 'licence-result':
           $('#btn-licence-activate').disabled = false;
-          if (payload.ok) { $('#f-licence-key').value = ''; if (!window._licenceQuiet) toast('Licence', payload.message || 'Done.'); }
-          else if (!window._licenceQuiet) toast('Licence', payload.message || 'The licence server did not answer.', true);
-          window._licenceQuiet = false;
-          break;
-        case 'licence-recheck':
-          window._licenceQuiet = true; send('licence-check', {});
+          if (payload.ok) { $('#f-licence-key').value = ''; toast('Licence', payload.message || 'Done.'); }
+          else toast('Licence', payload.message || 'The key was not accepted.', true);
           break;
         case 'settings-data':
           if (++settingsAnswered <= settingsSavedAfter && window._settingsLoaded) break;
@@ -3085,25 +3080,22 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   $('#btn-open-cache').addEventListener('click', function(){ send('open-folder', { which: 'cache' }); });
   $('#btn-open-log').addEventListener('click', function(){ send('open-folder', { which: 'log' }); });
   function renderLicence(d) {
-    const date = v => v ? new Date(v).toLocaleDateString() : '';
+    const date = v => v ? new Date(v + 'T12:00:00').toLocaleDateString() : '';
     const left = Math.max(0, d.freeApps - d.usedApps);
+    const seats = d.seats === 1 ? '1 seat' : `${d.seats} seats`;
     const lines = {
-      none: `Free edition: ${d.usedApps} of ${d.freeApps} apps used${left ? `, ${left} left` : ''}. Rebuilding those apps stays free.`,
-      active: `Licensed${d.customer ? ' to ' + d.customer : ''}${d.expiresAt ? ', renews or ends ' + date(d.expiresAt) : ''}. ${d.seats ? `${d.seatsUsed} of ${d.seats} seats in use.` : ''} Last checked ${date(d.validatedAt)}.`,
-      expired: `The licence ended ${date(d.expiresAt)}. Remembered apps still rebuild; new apps need a renewed licence.`,
-      refused: `The licence server refused this PC's key: ${d.refused}`,
-      unchecked: `Not checked for over ${d.graceDays} days. Connect to the internet and choose Check now.`
+      none: `Free edition: ${d.usedApps} of ${d.freeApps} apps used${left ? `, ${left} left` : ''}. Rebuilding those apps stays free. To license more, email ${d.salesEmail}.`,
+      active: `Licensed to ${d.customer}, ${seats}, until ${date(d.expires)}.`,
+      expired: `The licence for ${d.customer} ended ${date(d.expires)}. Remembered apps still rebuild; email ${d.salesEmail} to renew.`,
+      invalid: 'The saved licence key is not valid. Paste the key from your licence email again.'
     };
-    $('#licence-status').textContent = (d.storeConfigured || d.state !== 'none') ? (lines[d.state] || '') : 'This copy of AppUpdater has no licence store set up, so keys cannot be activated.';
-    const has = d.state !== 'none';
-    $('#licence-enter').hidden = has;
-    $('#btn-licence-check').hidden = !has;
-    $('#btn-licence-release').hidden = !has;
-    $('#btn-licence-buy').hidden = !d.canBuy || d.state === 'active';
+    $('#licence-status').textContent = lines[d.state] || '';
+    $('#licence-enter').hidden = d.state === 'active';
+    $('#btn-licence-remove').hidden = d.state === 'none';
+    $('#btn-licence-buy').hidden = d.state === 'active';
   }
   $('#btn-licence-activate').addEventListener('click', () => { $('#btn-licence-activate').disabled = true; send('licence-activate', { key: $('#f-licence-key').value }); });
-  $('#btn-licence-check').addEventListener('click', () => send('licence-check', {}));
-  $('#btn-licence-release').addEventListener('click', () => send('licence-release', {}));
+  $('#btn-licence-remove').addEventListener('click', () => send('licence-remove', {}));
   $('#btn-licence-buy').addEventListener('click', () => send('open-buy', {}));
   $('#btn-open-github').addEventListener('click', function(){ send('open-github-releases', {}); });
   var docsGithub = $('#docs-github-link');
@@ -4538,68 +4530,48 @@ function ConvertTo-PlainHashtable($Obj) {
 }
 
 function Get-LicenceTerms {
-  # The Lemon Squeezy store and product whose keys unlock AppUpdater; keys from any other product are refused.
-  @{ StoreId = 0; ProductId = 0; BuyUrl = ''
-     FreeApps = 3; GraceDays = 14; RecheckHours = 24
-     Api = 'https://api.lemonsqueezy.com/v1/licenses' }
+  # PublicKeyX/Y are the P-256 public key that licence keys are signed against; the private half never ships.
+  @{ FreeApps = 3; SalesEmail = 'work@lyvvy.xyz'
+     PublicKeyX = 'ZSd2gQiX6xpJLMem9C7FQUj4sZbaVOzziFmavK+ZFQ8='; PublicKeyY = '5rK8dgkPKLPLwxjdv86XmAo90pBlec186oPtymaZFOk=' }
 }
 
-function Invoke-LicenceApi {
-  # A refusal comes back as HTTP 4xx with a JSON body; that body is returned so the reason reaches the user.
-  param([ValidateSet('activate', 'validate', 'deactivate')][string]$Verb, [hashtable]$Body)
+function ConvertFrom-Base64Url([string]$Text) {
+  $t = $Text.Replace('-', '+').Replace('_', '/')
+  [Convert]::FromBase64String($t + ('=' * ((4 - $t.Length % 4) % 4)))
+}
+
+function Read-LicenceKey {
+  # A key is AU1.<base64url JSON>.<base64url ECDSA P-256 SHA-256 signature of that JSON>, checked offline.
+  # The JSON holds c (customer), s (seats), x (last day, yyyy-MM-dd, UTC) and n (key id).
+  param([string]$Key)
+  $bad = @{ ok = $false; message = 'That is not a valid AppUpdater licence key. Copy the whole key from your licence email.' }
+  $k = ([string]$Key) -replace '\s', ''
+  if ($k -notmatch '^AU1\.([A-Za-z0-9_-]{8,2048})\.([A-Za-z0-9_-]{80,100})$') { return $bad }
   $terms = Get-LicenceTerms
+  $ec = $null
   try {
-    Invoke-RestMethod -Method Post -Uri "$($terms.Api)/$Verb" -Body $Body -ContentType 'application/x-www-form-urlencoded' `
-      -Headers @{ Accept = 'application/json' } -TimeoutSec 20 -UseBasicParsing
-  } catch {
-    $text = [string]$_.ErrorDetails.Message
-    if ($text) { try { return ($text | ConvertFrom-Json) } catch { } }
-    throw "The licence server could not be reached: $($_.Exception.Message)"
-  }
-}
-
-function Read-LicenceReply {
-  # refused means the server answered no, as opposed to not answering at all.
-  param($Reply, [ValidateSet('activate', 'validate', 'deactivate')][string]$Verb, [datetime]$Now = (Get-Date))
-  $terms = Get-LicenceTerms
-  if (-not $Reply) { return @{ ok = $false; refused = $false; message = 'The licence server did not answer.' } }
-  $flag = @{ activate = 'activated'; validate = 'valid'; deactivate = 'deactivated' }[$Verb]
-  if (-not $Reply.$flag) {
-    $why = [string]$Reply.error
-    if (-not $why) { $why = 'The licence server refused this key.' }
-    return @{ ok = $false; refused = $true; message = $why }
-  }
-  if ($Verb -eq 'deactivate') { return @{ ok = $true } }
-  if ([int64]$Reply.meta.store_id -ne $terms.StoreId -or [int64]$Reply.meta.product_id -ne $terms.ProductId) {
-    return @{ ok = $false; refused = $true; message = 'This key is for a different product.' }
-  }
-  $status = [string]$Reply.license_key.status
-  if ($status -ne 'active') { return @{ ok = $false; refused = $true; message = "This key is $status." } }
-  $expires = ''
-  if ($Reply.license_key.expires_at) { $expires = (ConvertTo-LicenceUtc $Reply.license_key.expires_at).ToString('o') }
-  return @{ ok = $true; licence = @{
-    instanceId = [string]$Reply.instance.id; validatedAt = $Now.ToUniversalTime().ToString('o'); expiresAt = $expires
-    customer = [string]$Reply.meta.customer_email; seats = [int]$Reply.license_key.activation_limit; seatsUsed = [int]$Reply.license_key.activation_usage } }
-}
-
-function ConvertTo-LicenceUtc($Value) {
-  # PowerShell 7 reads ISO dates in JSON as DateTime; Windows PowerShell 5.1 leaves them as strings.
-  if ($Value -is [datetime]) { return $Value.ToUniversalTime() }
-  ([datetimeoffset]::Parse([string]$Value, [Globalization.CultureInfo]::InvariantCulture)).UtcDateTime
+    $body = ConvertFrom-Base64Url $Matches[1]; $sig = ConvertFrom-Base64Url $Matches[2]
+    if ($sig.Length -ne 64) { return $bad }
+    $q = New-Object Security.Cryptography.ECPoint
+    $q.X = [Convert]::FromBase64String($terms.PublicKeyX); $q.Y = [Convert]::FromBase64String($terms.PublicKeyY)
+    $p = New-Object Security.Cryptography.ECParameters
+    $p.Curve = [Security.Cryptography.ECCurve+NamedCurves]::nistP256; $p.Q = $q
+    $ec = [Security.Cryptography.ECDsa]::Create($p)
+    if (-not $ec.VerifyData($body, $sig, [Security.Cryptography.HashAlgorithmName]::SHA256)) { return $bad }
+    $d = [Text.Encoding]::UTF8.GetString($body) | ConvertFrom-Json
+    $last = [datetime]::ParseExact([string]$d.x, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+    if (-not $d.c -or [int]$d.s -lt 1) { return $bad }
+    return @{ ok = $true; customer = [string]$d.c; seats = [int]$d.s; expires = $last.ToString('yyyy-MM-dd'); id = [string]$d.n }
+  } catch { return $bad } finally { if ($ec) { $ec.Dispose() } }
 }
 
 function Get-LicenceState {
-  # active, none, refused, expired, or unchecked once the last good check is older than the grace period.
-  param($Licence, [datetime]$Now = (Get-Date))
-  $terms = Get-LicenceTerms
-  if (-not $Licence -or -not $Licence.instanceId) { return 'none' }
-  if ($Licence.refused) { return 'refused' }
-  $utc = $Now.ToUniversalTime()
-  if ($Licence.expiresAt -and $utc -ge (ConvertTo-LicenceUtc $Licence.expiresAt)) { return 'expired' }
-  if (-not $Licence.validatedAt) { return 'unchecked' }
-  $checked = ConvertTo-LicenceUtc $Licence.validatedAt
-  # A check dated in the future means the clock or the file was changed; it does not count.
-  if ($checked -gt $utc.AddMinutes(5) -or ($utc - $checked).TotalDays -gt $terms.GraceDays) { return 'unchecked' }
+  # none, invalid, expired (after the key's last day, UTC) or active.
+  param([string]$Key, [datetime]$Now = (Get-Date))
+  if (-not $Key) { return 'none' }
+  $lic = Read-LicenceKey $Key
+  if (-not $lic.ok) { return 'invalid' }
+  if ($Now.ToUniversalTime().Date -gt [datetime]::ParseExact($lic.expires, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)) { return 'expired' }
   return 'active'
 }
 
@@ -4611,21 +4583,19 @@ function Get-BuildLicenceBlock {
   if ($State -eq 'active' -or $Kind -eq 'Printer' -or -not $AppId -or $Store.ContainsKey($AppId) -or $Store.Count -lt $terms.FreeApps) { return '' }
   $where = 'Settings > This PC > Licence'
   switch ($State) {
-    'expired'   { "Your AppUpdater licence has expired. Renew it, then choose Check now in $where." }
-    'refused'   { "The licence server no longer accepts this PC's key. Check the key in $where." }
-    'unchecked' { "AppUpdater could not check your licence for $($terms.GraceDays) days. Connect to the internet and choose Check now in $where." }
-    default     { "The free edition packages up to $($terms.FreeApps) apps, and $AppId would be number $($Store.Count + 1). Enter a licence key in $where to add more." }
+    'expired' { "Your AppUpdater licence has ended. Email $($terms.SalesEmail) to renew, then paste the new key in $where." }
+    'invalid' { "The licence key saved in $where is not valid. Paste the key from your licence email again." }
+    default   { "The free edition packages up to $($terms.FreeApps) apps, and $AppId would be number $($Store.Count + 1). Email $($terms.SalesEmail) to buy a licence, then paste the key in $where." }
   }
 }
 
 function Get-LicencePayload {
   param([hashtable]$Config)
   $terms = Get-LicenceTerms
-  $lic = ConvertTo-PlainHashtable $Config.Licence
-  @{ state = Get-LicenceState $lic; customer = [string]$lic.customer; expiresAt = [string]$lic.expiresAt
-     validatedAt = [string]$lic.validatedAt; refused = [string]$lic.refused; seats = [int]$lic.seats; seatsUsed = [int]$lic.seatsUsed
-     freeApps = $terms.FreeApps; usedApps = (Get-AppMemory).Count; graceDays = $terms.GraceDays
-     canBuy = [bool]$terms.BuyUrl; storeConfigured = [bool]($terms.StoreId -and $terms.ProductId) }
+  $key = [string]$Config.LicenceKey
+  $lic = if ($key) { Read-LicenceKey $key } else { @{} }
+  @{ state = Get-LicenceState $key; customer = [string]$lic.customer; seats = [int]$lic.seats; expires = [string]$lic.expires; id = [string]$lic.id
+     freeApps = $terms.FreeApps; usedApps = (Get-AppMemory).Count; salesEmail = $terms.SalesEmail }
 }
 
 function Get-AppMemory {
@@ -5111,89 +5081,33 @@ try {
               Send-ToPage $wv 'history-data' @{ events = $hist }
             }
             'build-package' {
-              $_block = Get-BuildLicenceBlock -Store (Get-AppMemory) -AppId ([string]$msg.payload.AppID) -Kind ([string]$msg.payload.PackageKind) -State (Get-LicenceState (ConvertTo-PlainHashtable $config.Licence))
+              $_block = Get-BuildLicenceBlock -Store (Get-AppMemory) -AppId ([string]$msg.payload.AppID) -Kind ([string]$msg.payload.PackageKind) -State (Get-LicenceState ([string]$config.LicenceKey))
               if ($_block) { throw $_block }
               Start-PackageBuildJob -Wv $wv -Config $config -FormData (ConvertTo-HashtableShallow $msg.payload)
             }
             'get-licence' {
               Send-ToPage $wv 'licence-data' (Get-LicencePayload -Config $config)
-              $lic = ConvertTo-PlainHashtable $config.Licence
-              $age = if ($lic -and $lic.validatedAt) { ((Get-Date).ToUniversalTime() - (ConvertTo-LicenceUtc $lic.validatedAt)).TotalHours } else { [double]::MaxValue }
-              if ($lic -and $lic.instanceId -and -not $lic.refused -and -not $config.DisableReleaseCheck -and -not $script:LicenceRechecked -and $age -ge (Get-LicenceTerms).RecheckHours) {
-                $script:LicenceRechecked = $true
-                Send-ToPage $wv 'licence-recheck' @{}
-              }
             }
             'licence-activate' {
-              $key = ([string]$msg.payload.key).Trim()
-              if ($key -notmatch '^[A-Za-z0-9-]{16,64}$') { Send-ToPage $wv 'licence-result' @{ ok = $false; message = 'That does not look like a licence key. Copy it from your purchase email.' } }
-              elseif (-not (Get-LicenceTerms).StoreId) { Send-ToPage $wv 'licence-result' @{ ok = $false; message = 'This copy of AppUpdater has no licence store set up.' } }
+              $key = ([string]$msg.payload.key) -replace '\s', ''
+              $lic = Read-LicenceKey $key
+              $state = if ($lic.ok) { Get-LicenceState $key } else { 'invalid' }
+              if (-not $lic.ok) { Send-ToPage $wv 'licence-result' @{ ok = $false; message = $lic.message } }
+              elseif ($state -eq 'expired') { Send-ToPage $wv 'licence-result' @{ ok = $false; message = "This key ended on $($lic.expires). Email $((Get-LicenceTerms).SalesEmail) for a renewed key." } }
               else {
-                Start-BackgroundAction -Wv $wv -Roots @('Invoke-LicenceApi', 'Read-LicenceReply') -Event 'licence-result' -TimeoutSeconds 45 `
-                  -Variables @{ _key = $key; _pc = [string]$env:COMPUTERNAME } -Script @'
-$r = Read-LicenceReply (Invoke-LicenceApi activate @{ license_key = $_key; instance_name = $_pc }) activate
-foreach ($k in $r.Keys) { $_result[$k] = $r[$k] }
-'@ -OnDone ({
-                  param($r)
-                  $lic = $r.licence; $r.Remove('licence')
-                  if (-not $r.ok -or -not $lic) { return }
-                  try {
-                    if (-not [WinCredManager]::Write('AppUpdater-LicenceKey', 'AppUpdater', $key)) { throw 'Windows Credential Manager did not store the key.' }
-                    $config.Licence = $lic
-                    if (-not (Save-PersistedConfig -Config $config)) { throw 'The settings file could not be saved.' }
-                    $r.message = 'Licence activated on this PC.'
-                  } catch { $r.ok = $false; $r.message = $_.Exception.Message }
-                  Send-ToPage $wv 'licence-data' (Get-LicencePayload -Config $config)
-                }.GetNewClosure())
-              }
-            }
-            'licence-check' {
-              $lic = ConvertTo-PlainHashtable $config.Licence
-              $key = try { [string][WinCredManager]::Read('AppUpdater-LicenceKey') } catch { '' }
-              if (-not $lic -or -not $lic.instanceId -or -not $key) { Send-ToPage $wv 'licence-result' @{ ok = $false; message = 'No licence is active on this PC.' } }
-              else {
-                Start-BackgroundAction -Wv $wv -Roots @('Invoke-LicenceApi', 'Read-LicenceReply') -Event 'licence-result' -TimeoutSeconds 45 `
-                  -Variables @{ _key = $key; _iid = [string]$lic.instanceId } -Script @'
-$r = Read-LicenceReply (Invoke-LicenceApi validate @{ license_key = $_key; instance_id = $_iid }) validate
-foreach ($k in $r.Keys) { $_result[$k] = $r[$k] }
-'@ -OnDone ({
-                  param($r)
-                  $fresh = $r.licence; $r.Remove('licence')
-                  $cur = ConvertTo-PlainHashtable $config.Licence
-                  # A network failure leaves the last good check in place, so the grace period keeps running.
-                  if ($r.ok -and $fresh) { if (-not $fresh.instanceId) { $fresh.instanceId = $cur.instanceId }; $config.Licence = $fresh; $r.message = 'Licence checked.' }
-                  elseif ($r.refused) { $cur.refused = $r.message; $config.Licence = $cur }
-                  if ($r.ok -or $r.refused) { [void](Save-PersistedConfig -Config $config) }
-                  Send-ToPage $wv 'licence-data' (Get-LicencePayload -Config $config)
-                }.GetNewClosure())
-              }
-            }
-            'licence-release' {
-              $lic = ConvertTo-PlainHashtable $config.Licence
-              $key = try { [string][WinCredManager]::Read('AppUpdater-LicenceKey') } catch { '' }
-              if (-not $lic -or -not $lic.instanceId -or -not $key) {
-                try { [void][WinCredManager]::Delete('AppUpdater-LicenceKey') } catch { }
-                $config.Remove('Licence'); [void](Save-PersistedConfig -Config $config)
+                $config.LicenceKey = $key
+                if (Save-PersistedConfig -Config $config) { Send-ToPage $wv 'licence-result' @{ ok = $true; message = "Licensed to $($lic.customer)." } }
+                else { $config.Remove('LicenceKey'); Send-ToPage $wv 'licence-result' @{ ok = $false; message = 'The settings file could not be saved.' } }
                 Send-ToPage $wv 'licence-data' (Get-LicencePayload -Config $config)
-              } else {
-                Start-BackgroundAction -Wv $wv -Roots @('Invoke-LicenceApi', 'Read-LicenceReply') -Event 'licence-result' -TimeoutSeconds 45 `
-                  -Variables @{ _key = $key; _iid = [string]$lic.instanceId } -Script @'
-$r = Read-LicenceReply (Invoke-LicenceApi deactivate @{ license_key = $_key; instance_id = $_iid }) deactivate
-foreach ($k in $r.Keys) { $_result[$k] = $r[$k] }
-'@ -OnDone ({
-                  param($r)
-                  # Refused means the seat is already gone on the server, so this PC lets go of it too.
-                  if (-not ($r.ok -or $r.refused)) { return }
-                  try { [void][WinCredManager]::Delete('AppUpdater-LicenceKey') } catch { }
-                  $config.Remove('Licence'); [void](Save-PersistedConfig -Config $config)
-                  $r.ok = $true; $r.message = 'This PC no longer uses a seat.'
-                  Send-ToPage $wv 'licence-data' (Get-LicencePayload -Config $config)
-                }.GetNewClosure())
               }
+            }
+            'licence-remove' {
+              $config.Remove('LicenceKey'); [void](Save-PersistedConfig -Config $config)
+              Send-ToPage $wv 'licence-result' @{ ok = $true; message = 'The licence key was removed from this PC.' }
+              Send-ToPage $wv 'licence-data' (Get-LicencePayload -Config $config)
             }
             'open-buy' {
-              $url = (Get-LicenceTerms).BuyUrl
-              if ($url -match '^https://[A-Za-z0-9.-]+(/[A-Za-z0-9./_-]*)?$') { Start-Process $url }
+              Start-Process ('mailto:' + (Get-LicenceTerms).SalesEmail + '?subject=AppUpdater%20licence')
             }
             'get-driver-library' {
               $__drivers = @((Get-DriverLibrary).Drivers | ForEach-Object {

@@ -29,11 +29,11 @@ jobs:
           # The release notes list the commits since the previous release tag.
           fetch-depth: 0
 
-      # A release without the store and product ids would refuse every licence key, and one without a Licensor names no seller.
-      - name: Refuse a release with no licence store set
+      # A release without a signing public key would refuse every licence key, and one without a Licensor names no seller.
+      - name: Refuse a release with no licence key or Licensor set
         run: |
-          if grep -qE 'StoreId = 0;|ProductId = 0;' host.ps1 || grep -q '<Licensor legal name>' LICENSE; then
-            echo "Set StoreId and ProductId in Get-LicenceTerms and the Licensor in LICENSE before releasing." >&2
+          if ! grep -qE "PublicKeyX = '[A-Za-z0-9+/]{43}='; PublicKeyY = '[A-Za-z0-9+/]{43}='" host.ps1 || grep -q '<Licensor legal name>' LICENSE; then
+            echo "Set PublicKeyX and PublicKeyY in Get-LicenceTerms and the Licensor in LICENSE before releasing." >&2
             exit 1
           fi
 

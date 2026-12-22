@@ -22,3 +22,4 @@ wv2/
 .env
 .env.*
 *.bak
+host.click-test.ps1

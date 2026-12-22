@@ -46,8 +46,21 @@ $env:ProgramData = Join-Path $testRoot 'ProgramData'
 $env:LOCALAPPDATA = Join-Path $testRoot 'LocalAppData'
 New-Item -ItemType Directory -Path (Join-Path $env:ProgramData 'AppUpdater'), $env:LOCALAPPDATA -Force | Out-Null
 $seed = @{ OfflineMode = $true; WorkerURL = ''; ManifestToken = ''; OrgName = 'Test organisation'; OnboardingSeen = $true; DisableReleaseCheck = $true }
-# A licence checked just now, so the builds below are not held to the free edition's app limit.
-$seed.Licence = @{ instanceId = 'click-test'; validatedAt = (Get-Date).ToUniversalTime().ToString('o'); expiresAt = ''; customer = 'click-test@example.com'; seats = 1; seatsUsed = 1 }
+# The builds below go past the free edition's app limit, so the app under test trusts a throwaway signing key
+# and the seed holds a key signed with it. The copy sits beside host.ps1 so the log path stays the same.
+$licSigner = [Security.Cryptography.ECDsa]::Create([Security.Cryptography.ECCurve+NamedCurves]::nistP256)
+$licPublic = $licSigner.ExportParameters($false)
+$b64url = { param($b) [Convert]::ToBase64String($b).TrimEnd('=').Replace('+', '-').Replace('/', '_') }
+$licBody = [Text.Encoding]::UTF8.GetBytes((@{ c = 'Click Test Ltd'; s = 1; x = (Get-Date).AddDays(30).ToString('yyyy-MM-dd'); n = 'AU-CLICK' } | ConvertTo-Json -Compress))
+$seed.LicenceKey = 'AU1.' + (& $b64url $licBody) + '.' + (& $b64url $licSigner.SignData($licBody, [Security.Cryptography.HashAlgorithmName]::SHA256))
+$hostText = [IO.File]::ReadAllText($HostPath)
+$keyLine = "PublicKeyX = '$([Convert]::ToBase64String($licPublic.Q.X))'; PublicKeyY = '$([Convert]::ToBase64String($licPublic.Q.Y))'"
+$patched = [regex]::Replace($hostText, "PublicKeyX = '[^']*'; PublicKeyY = '[^']*'", $keyLine)
+if ($patched -eq $hostText) { throw 'host.ps1 has no PublicKeyX/PublicKeyY line for the click test to replace.' }
+$licHostCopy = Join-Path (Split-Path $HostPath) 'host.click-test.ps1'
+[IO.File]::WriteAllText($licHostCopy, $patched, (New-Object Text.UTF8Encoding $true))
+$HostPath = $licHostCopy
+$licSigner.Dispose()
 $configFile = Join-Path $env:ProgramData 'AppUpdater/.appupdater-config'
 $seed | ConvertTo-Json | Set-Content -LiteralPath $configFile -Encoding UTF8
 
@@ -420,8 +433,8 @@ window.__errors = [];
   Invoke-Flow 'In-app dialogs' {
     Invoke-Click '.nav-btn[data-go=worker]'
     Invoke-Click '[data-set-seg=pc]'
-    Wait-Js "document.getElementById('licence-status').textContent.indexOf('Licensed to click-test@example.com') === 0"
-    Assert ((Eval-Js "document.getElementById('licence-enter').hidden && !document.getElementById('btn-licence-release').hidden") -eq $true) 'Licence card shows the active licence and offers to release the seat'
+    Wait-Js "document.getElementById('licence-status').textContent.indexOf('Licensed to Click Test Ltd, 1 seat, until') === 0"
+    Assert ((Eval-Js "document.getElementById('licence-enter').hidden && !document.getElementById('btn-licence-remove').hidden && document.getElementById('btn-licence-buy').hidden") -eq $true) 'Licence card shows the signed licence and offers to remove the key'
     Invoke-Click '#btn-export-recovery'
     Wait-Js "!!document.getElementById('ui-f-pass')"
     Write-Field '#ui-f-pass' 'abcdefgh'; Write-Field '#ui-f-again' 'abcdefgx'
@@ -849,6 +862,7 @@ window.__errors = [];
   $env:APPUPDATER_TEST_INSTALLER = $originalTestInstaller
   $env:APPUPDATER_TEST_SCRIPT = $originalTestScript
   $env:APPUPDATER_TEST_IMAGE = $originalTestImage
+  if ($licHostCopy) { Remove-Item -LiteralPath $licHostCopy -Force -ErrorAction SilentlyContinue }
 }
 
 if (Test-Path $logFile) {

@@ -895,41 +895,40 @@ function Start-Process {
   Assert ($captured -match 'function Invoke-SimpleBuildCore' -and $captured -match 'function ConvertTo-PSDQ' -and $captured -match 'function Test-PSSyntaxErrors') 'Runspace includes transitive build dependencies'
   Assert ($captured -notmatch 'function Show-WpfAppForm') 'Build runspace excludes legacy interactive forms'
   & {
-    function Get-LicenceTerms { @{ StoreId = 11; ProductId = 22; BuyUrl = ''; FreeApps = 3; GraceDays = 14; RecheckHours = 24; Api = 'https://example.invalid' } }
-    $now = [datetime]'2027-01-10T12:00:00Z'
-    $good = [pscustomobject]@{ valid = $true; activated = $true; error = $null
-      license_key = [pscustomobject]@{ status = 'active'; expires_at = '2027-06-01T00:00:00.000000Z'; activation_limit = 2; activation_usage = 1 }
-      instance = [pscustomobject]@{ id = 'inst-1' }; meta = [pscustomobject]@{ store_id = 11; product_id = 22; customer_email = 'a@example.com' } }
-    $r = Read-LicenceReply $good activate -Now $now
-    Assert ($r.ok -and $r.licence.instanceId -eq 'inst-1' -and $r.licence.seats -eq 2) 'Licence activation reply for this product is accepted'
-    $lic = $r.licence
-    Assert ((Get-LicenceState $lic -Now $now) -eq 'active') 'Freshly checked licence is active'
-    Assert ((Get-LicenceState $lic -Now $now.AddDays(13)) -eq 'active') 'Licence stays active offline inside the grace period'
-    Assert ((Get-LicenceState $lic -Now $now.AddDays(15)) -eq 'unchecked') 'Licence needs a check after the grace period'
-    Assert ((Get-LicenceState $lic -Now $now.AddDays(-1)) -eq 'unchecked') 'A check dated in the future does not count'
-    Assert ((Get-LicenceState $lic -Now ([datetime]'2027-06-02T00:00:00Z')) -eq 'expired') 'Licence past its end date is expired'
-    $parsed = @{ instanceId = 'inst-1'; validatedAt = [datetime]::SpecifyKind([datetime]'2027-01-10T12:00:00', 'Utc'); expiresAt = '' }
-    Assert ((Get-LicenceState $parsed -Now $now.AddDays(1)) -eq 'active') 'Licence dates read back as DateTime still count'
-    Assert ((Get-LicenceState $null) -eq 'none' -and (Get-LicenceState @{}) -eq 'none') 'No licence reads as none'
-    Assert ((Get-LicenceState @{ instanceId = 'x'; refused = 'disabled' }) -eq 'refused') 'Refused key stays refused'
-
-    $other = $good.PSObject.Copy(); $other.meta = [pscustomobject]@{ store_id = 11; product_id = 99 }
-    $r = Read-LicenceReply $other validate -Now $now
-    Assert (-not $r.ok -and $r.refused) 'Key for another product is refused'
-    $off = $good.PSObject.Copy(); $off.license_key = [pscustomobject]@{ status = 'disabled' }
-    Assert (-not (Read-LicenceReply $off validate).ok) 'Disabled key is refused'
-    $no = Read-LicenceReply ([pscustomobject]@{ valid = $false; error = 'license_key not found.' }) validate
-    Assert (-not $no.ok -and $no.refused -and $no.message -eq 'license_key not found.') 'Server refusal carries its reason'
-    $none = Read-LicenceReply $null validate
-    Assert (-not $none.ok -and -not $none.refused) 'No answer is not a refusal, so the grace period keeps running'
-    Assert ((Read-LicenceReply ([pscustomobject]@{ deactivated = $true }) deactivate).ok) 'Seat release reply is accepted'
-
+    # Keys made by bin/make-licence.py with a throwaway key pair; only its public half is kept here.
+    function Get-LicenceTerms { @{ FreeApps = 3; SalesEmail = 'sales@example.com'; PublicKeyX = 'kylp8S4p7ELDniY8aTw3bc3xmUgIC5s2eqHdpvlqL2w='; PublicKeyY = 'AiJbpolQ7z8UE8U9ZKmSlyfV5zllbPVaBDOFGGETc50=' } }
+    $good = 'AU1.eyJjIjoiQ29udG9zbyBMdGQiLCJzIjoyLCJ4IjoiMjAyNy0wNi0wMSIsIm4iOiJBVS1URVNULTEifQ.6-Gs4Hg4v8loNgCVzCBX3LT3frFNnQ3U7NpP6089XJzT35knl-iSuNoEANeP6-WXNPxbBB3HiotQA-a1kbJHMw'
+    $accented = 'AU1.eyJjIjoiw4VuZ3N0csO2bSBBQiIsInMiOjEsIngiOiIyMDI3LTA2LTAxIiwibiI6IkFVLVRFU1QtMiJ9.onkNOGmEptjpLPqyVnVjPjW1PckfRPZCKajgJWiIqgmjU5qcPUIB458EFQYQs6BwyM3sCcbdFa3sYDa4DNhaTg'
+    $lic = Read-LicenceKey $good
+    Assert ($lic.ok -and $lic.customer -eq 'Contoso Ltd' -and $lic.seats -eq 2 -and $lic.expires -eq '2027-06-01' -and $lic.id -eq 'AU-TEST-1') 'Key from the key maker is accepted with its customer, seats, end and id'
+    Assert ((Read-LicenceKey $accented).customer -eq ([string][char]0xC5 + 'ngstr' + [char]0xF6 + 'm AB')) 'Customer names outside ASCII read back intact'
+    Assert ((Read-LicenceKey (" $($good.Substring(0, 40))`n$($good.Substring(40)) ")).ok) 'Spaces and line breaks pasted with a key are ignored'
+    Assert ((Get-LicenceState $good -Now ([datetime]'2027-06-01T23:30:00Z')) -eq 'active') 'Key works through its last day'
+    Assert ((Get-LicenceState $good -Now ([datetime]'2027-06-02T00:30:00Z')) -eq 'expired') 'Key ends the day after its last day'
+    Assert ((Get-LicenceState '') -eq 'none') 'No key reads as none'
+    Assert ((Get-LicenceState 'not-a-key') -eq 'invalid') 'Junk reads as invalid'
+    $parts = $good.Split('.')
+    $forged = [Text.Encoding]::UTF8.GetString((ConvertFrom-Base64Url $parts[1])).Replace('"s":2', '"s":99')
+    $forgedB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($forged)).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+    Assert (-not (Read-LicenceKey "AU1.$forgedB64.$($parts[2])").ok) 'A key with edited seats is refused'
+    $sig = ConvertFrom-Base64Url $parts[2]; $sig[10] = $sig[10] -bxor 1
+    $badSig = [Convert]::ToBase64String($sig).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+    Assert (-not (Read-LicenceKey "AU1.$($parts[1]).$badSig").ok) 'A key with a damaged signature is refused'
+    $other = [Security.Cryptography.ECDsa]::Create([Security.Cryptography.ECCurve+NamedCurves]::nistP256)
+    $own = $other.SignData((ConvertFrom-Base64Url $parts[1]), [Security.Cryptography.HashAlgorithmName]::SHA256)
+    $ownB64 = [Convert]::ToBase64String($own).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+    Assert (-not (Read-LicenceKey "AU1.$($parts[1]).$ownB64").ok) 'A key signed by any other key pair is refused'
+    $other.Dispose()
+    $cfg = @{ LicenceKey = $good }
+    function Get-AppMemory { @{ a = @{} } }
+    $payload = Get-LicencePayload -Config $cfg
+    Assert ($payload.customer -eq 'Contoso Ltd' -and $payload.usedApps -eq 1 -and $payload.salesEmail -eq 'sales@example.com') 'Licence card data names the customer and the apps used'
     $store = @{ a = @{}; b = @{}; c = @{} }
     Assert (-not (Get-BuildLicenceBlock -Store @{ a = @{}; b = @{} } -AppId 'c' -State 'none')) 'Free edition builds a third app'
     Assert (-not (Get-BuildLicenceBlock -Store $store -AppId 'b' -State 'none')) 'Free edition rebuilds a remembered app'
-    Assert ((Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'none') -match 'up to 3 apps') 'Free edition stops at a fourth app'
-    Assert ((Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'expired') -match 'expired') 'Expired licence stops a new app'
-    Assert ((Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'unchecked') -match '14 days') 'Unchecked licence stops a new app'
+    Assert ((Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'none') -match 'up to 3 apps.*sales@example.com') 'Free edition stops at a fourth app and says where to buy'
+    Assert ((Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'expired') -match 'has ended') 'Expired licence stops a new app'
+    Assert ((Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'invalid') -match 'not valid') 'Invalid key stops a new app'
     Assert (-not (Get-BuildLicenceBlock -Store $store -AppId 'd' -State 'active')) 'Active licence builds any number of apps'
     Assert (-not (Get-BuildLicenceBlock -Store $store -AppId 'printer-1' -State 'none' -Kind 'Printer')) 'Printer packages are not held to the app limit'
   }

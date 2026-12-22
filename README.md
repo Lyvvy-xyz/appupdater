@@ -940,6 +940,7 @@ AppUpdater saves its state to `.appupdater-config` (JSON) in the script director
 | `ManifestToken` | Set to `"CREDMGR"` — actual token lives in Windows Credential Manager |
 | `AccountID` | Cloudflare Account ID |
 | `OrgName` | Organisation name shown in device update popups |
+| `LicenceKey` | Signed licence key, checked offline each time it is read |
 | `SetupDate` | ISO 8601 timestamp of when the wizard last ran |
 | `IntuneWriteEnabled` | `true` once **Let AppUpdater add rules to Intune** is switched on |
 | `EpmRunner` | `azure` while vendor checks run on Azure |
@@ -1047,18 +1048,20 @@ It doesn't need admin rights. When it isn't elevated, it sets `APPUPDATER_NO_ELE
 | | |
 |---|---|
 | **Free edition** | Package up to **3 apps** for your own organisation, with every feature. Rebuilding those apps stays free |
-| **Licensed** | **US$199 per admin seat per year**, any number of apps. A seat is one PC where AppUpdater is activated |
+| **Licensed** | **US$199 per admin seat per year**, any number of apps. A seat is one PC the licence key is entered on |
 | **Hosted or embedded resale** | Not permitted under either |
 
-### Activating a licence
+### Buying a licence
 
-1. Buy a licence; the key arrives in your purchase email.
-2. Open **Settings › This PC › Licence**, paste the key and choose **Activate**. This PC now uses one seat.
-3. To move the seat to another PC, choose **Release this seat** first.
+Email **work@lyvvy.xyz** with your organisation's name and the number of seats (the **Buy a licence** button in **Settings › This PC › Licence** starts that email). You'll get an invoice, and once it's paid, a licence key.
 
-AppUpdater checks the key with the licence server once a day while **Online lookups** is on, and **Check now** checks it at any time. A licence keeps working for **14 days** without a check, so builds carry on offline. After that, or once the licence ends, the apps you already package keep rebuilding and new apps wait for a check or a renewal.
+### Entering a key
 
-The key is stored in Windows Credential Manager. The only data sent to the licence server is the key and the PC name.
+1. Open **Settings › This PC › Licence**, paste the key and choose **Activate**.
+2. The card shows who the licence is for, its seats and its last day.
+3. **Remove key** takes it off a PC, for example before handing the PC on.
+
+The key is checked on the PC against a signature built into AppUpdater, so it works offline and nothing is sent anywhere. It is saved in AppUpdater's settings file. Once the licence ends, the apps you already package keep rebuilding and new apps wait for a renewed key.
 
 ### Licence terms
 
