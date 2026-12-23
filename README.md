@@ -8,7 +8,7 @@ Builds deployment-ready packages from `.exe`, `.msi`, `.msix` and portable `.zip
 
 <br/>
 
-![Version](https://img.shields.io/badge/version-53.0.0-blue?style=flat-square)
+![Version](https://img.shields.io/badge/version-53.0.1-blue?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-informational?style=flat-square&logo=windows&logoColor=white)
 ![PowerShell](https://img.shields.io/badge/PowerShell-5.1%2B-blue?style=flat-square&logo=powershell&logoColor=white)
 ![Intune](https://img.shields.io/badge/Microsoft-Intune-0078d4?style=flat-square&logo=microsoft&logoColor=white)
@@ -179,7 +179,7 @@ flowchart LR
     subgraph AppUpdater.ps1
       UI["HTML/CSS/JS UI<br/>(embedded string)"]
       Shell["WPF window + WebView2<br/>(PowerShell host)"]
-      Engine["Packaging engine<br/>(embedded base64)"]
+      Engine["Packaging engine<br/>(embedded as plain text)"]
     end
     UI <-- "postMessage bridge<br/>{action, payload} / {type, payload}" --> Shell
     Shell -- "dot-sources" --> Engine
@@ -188,7 +188,7 @@ flowchart LR
     Engine -. optional .-> CF["Cloudflare Worker<br/>manifest · dashboard · telemetry"]
 ```
 
-1. **Startup** — the script self-elevates, fetches the pinned WebView2 SDK from nuget.org into `wv2\` if missing (and installs the WebView2 Runtime if the machine lacks it), decodes the embedded engine to a temp file and dot-sources it so all packaging functions are in scope.
+1. **Startup** — the script self-elevates, fetches the pinned WebView2 SDK from nuget.org into `wv2\` if missing (and installs the WebView2 Runtime if the machine lacks it), writes the embedded engine to a temp file and dot-sources it so all packaging functions are in scope. The engine sits in `AppUpdater.ps1` as readable PowerShell in the `$__CoreText` block, each line prefixed with `|` so its own here-strings can't end the block, so you can review every line before running it.
 2. **UI** — a borderless WPF window hosts a WebView2 control; the UI is loaded with `NavigateToString`, so there are no loose HTML files to tamper with.
 3. **Bridge** — every button posts `{ action, payload }` to PowerShell (`build-package`, `get-fleet`, `browse-installer`, …). The host runs the matching handler and replies with `{ type, payload }` messages (`build-progress`, `build-log`, `build-done`, `fleet-data`, …) that the page renders.
 4. **Build** — the engine inspects the installer, writes the deploy and detect scripts, updates the manifest (local `appVersions.xml` or Cloudflare KV), and wraps the result as `.intunewin` or a PSADT package. Progress streams back live to the progress screen.

@@ -3,9 +3,8 @@ $ErrorActionPreference = 'Stop'
 if ($env:OS -ne 'Windows_NT') { throw 'This test requires Windows Authenticode and IntuneWinAppUtil.' }
 
 $source = [IO.File]::ReadAllText((Resolve-Path $HostPath))
-$block = [regex]::Match($source, '(?ms)^\$__CoreB64Chunks = @\(\r?\n(.*?)^\)').Groups[1].Value
-$encoded = ([regex]::Matches($block, "'([A-Za-z0-9+/=]+)'") | ForEach-Object { $_.Groups[1].Value }) -join ''
-$engine = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded))
+$block = [regex]::Match($source, '(?ms)^\$__CoreText = @''\r?\n(.*?)\r?\n^''@').Groups[1].Value
+$engine = (($block -split '\r?\n') | ForEach-Object { $_.Substring(1) }) -join "`n"
 foreach ($text in @($engine, $source)) {
   $tokens = $null; $errors = $null
   $ast = [Management.Automation.Language.Parser]::ParseInput($text, [ref]$tokens, [ref]$errors)

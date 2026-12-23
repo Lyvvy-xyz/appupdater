@@ -1,19 +1,34 @@
 #!/usr/bin/env python3
-"""Decode/re-embed the engine without executing PowerShell startup code."""
+"""Extract/re-embed the engine without executing PowerShell startup code.
+
+host.ps1 holds the engine as plain text in a single-quoted here-string named $__CoreText. Every
+engine line is stored with a leading '|', so none of the engine's own lines that start with '@
+can end the here-string early; loading strips that one character from each line.
+"""
 import argparse
-import base64
 import difflib
 from pathlib import Path
 import re
 import subprocess
 
 
+BLOCK = re.compile(r"(?m)^\$__CoreText = @'\r?\n(.*?)\r?\n^'@", re.S)
+
+
 def decode(source):
-    match = re.search(r"(?m)^\$__CoreB64Chunks = @\(\r?\n(.*?)^\)", source, re.S)
+    match = BLOCK.search(source)
     if not match:
         raise ValueError("Embedded engine block not found")
-    chunks = re.findall(r"'([A-Za-z0-9+/=]+)'", match[1])
-    return match, base64.b64decode("".join(chunks), validate=True).decode("utf-8")
+    lines = re.split(r"\r?\n", match[1])
+    if any(not line.startswith("|") for line in lines):
+        raise ValueError("Embedded engine line without its '|' prefix")
+    return match, "\n".join(line[1:] for line in lines)
+
+
+def encode(core):
+    if "\r" in core:
+        raise ValueError("Engine must use LF line endings")
+    return "\n".join("|" + line for line in core.split("\n"))
 
 
 def main():
@@ -39,9 +54,7 @@ def main():
         if args.engine.read_bytes().decode("utf-8") != core:
             raise SystemExit("Engine differs from embedded source")
     else:
-        encoded = base64.b64encode(args.engine.read_bytes()).decode("ascii")
-        chunks = "".join("  '" + encoded[i:i + 32768] + "'\n" for i in range(0, len(encoded), 32768))
-        updated = source[:match.start(1)] + chunks + source[match.end(1):]
+        updated = source[:match.start(1)] + encode(args.engine.read_bytes().decode("utf-8")) + source[match.end(1):]
         args.host.write_bytes(updated.encode("utf-8"))
 
 

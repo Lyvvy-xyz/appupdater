@@ -67,7 +67,10 @@ echo
 echo "== host.ps1 brace/paren balance (crude corruption check) =="
 if ! python3 - "host.ps1" <<'EOF'
 import sys
+import re
 s = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+# The embedded engine is text, not host code, and its strings hold unpaired brackets; the reliability tests parse it.
+s = re.sub(r"(?ms)^\$__CoreText = @'\r?\n.*?\r?\n^'@", '', s, count=1)
 pairs = {'{': '}', '(': ')', '[': ']'}
 ok = True
 for o, c in pairs.items():

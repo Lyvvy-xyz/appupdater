@@ -1,9 +1,8 @@
 ﻿param([string]$HostPath = (Join-Path $PSScriptRoot '../host.ps1'))
 $ErrorActionPreference = 'Stop'
 $hostSource = [IO.File]::ReadAllText((Resolve-Path $HostPath))
-$block = [regex]::Match($hostSource, '(?ms)^\$__CoreB64Chunks = @\(\r?\n(.*?)^\)').Groups[1].Value
-$encoded = ([regex]::Matches($block, "'([A-Za-z0-9+/=]+)'") | ForEach-Object { $_.Groups[1].Value }) -join ''
-$coreSource = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encoded))
+$block = [regex]::Match($hostSource, '(?ms)^\$__CoreText = @''\r?\n(.*?)\r?\n^''@').Groups[1].Value
+$coreSource = (($block -split '\r?\n') | ForEach-Object { $_.Substring(1) }) -join "`n"
 foreach ($testScript in @('../click-test.ps1','package-roundtrip.ps1','real-installs.ps1')) {
   $tokens = $null; $parseErrors = $null
   [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot $testScript), [ref]$tokens, [ref]$parseErrors) | Out-Null

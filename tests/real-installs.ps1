@@ -22,8 +22,8 @@ if ($env:OS -ne 'Windows_NT') { throw 'Real installs need Windows.' }
 if (-not $Name -or ($Scenario -ne 'printer' -and $Url -notmatch '^https://')) { throw 'Pass -Name and an https -Url (or APP_NAME and APP_URL).' }
 
 $hostSource = [IO.File]::ReadAllText((Resolve-Path $HostPath))
-$block = [regex]::Match($hostSource, '(?ms)^\$__CoreB64Chunks = @\(\r?\n(.*?)^\)').Groups[1].Value
-$coreSource = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String((([regex]::Matches($block, "'([A-Za-z0-9+/=]+)'") | ForEach-Object { $_.Groups[1].Value }) -join '')))
+$block = [regex]::Match($hostSource, '(?ms)^\$__CoreText = @''\r?\n(.*?)\r?\n^''@').Groups[1].Value
+$coreSource = (($block -split '\r?\n') | ForEach-Object { $_.Substring(1) }) -join "`n"
 foreach ($source in @($coreSource, $hostSource)) {
   $ast = [Management.Automation.Language.Parser]::ParseInput($source, [ref]$null, [ref]$null)
   foreach ($node in $ast.EndBlock.Statements) {
