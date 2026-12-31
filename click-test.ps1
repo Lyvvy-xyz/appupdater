@@ -137,7 +137,7 @@ public struct Rect { public int Left, Top, Right, Bottom; }
 $script:openingShots = 0
 function Save-OpeningShot {
   # The progress window is WPF, which CDP cannot see, so it is copied from the screen.
-  $window = [ClickTest.Screen]::FindWindow($null, 'AppUpdater is opening')
+  $window = [ClickTest.Screen]::FindWindow([NullString]::Value, 'AppUpdater is opening')
   if ($window -eq [IntPtr]::Zero) { return }
   $area = New-Object ClickTest.Screen+Rect
   if (-not [ClickTest.Screen]::GetWindowRect($window, [ref]$area) -or $area.Right -le $area.Left) { return }
