@@ -91,6 +91,19 @@ foreach ($bad in @(
     '{"id":"x","name":"X","winget":"no spaces","source":{"type":"github","repo":"a/b"}}')) {
   Assert-Throws { ConvertTo-EpmApp (& $epmJson $bad) } "A malformed watched app is refused: $bad"
 }
+& {
+  # The engine defines Find-ARPEntry from text it also writes into generated scripts.
+  . ([scriptblock]::Create([regex]::Match($coreSource, "(?ms)^\`$global:ArpMatchFnText = @'\r?\n(.*?)\r?\n^'@").Groups[1].Value))
+  $sample = Join-Path ([IO.Path]::GetTempPath()) "Sample Tool $([guid]::NewGuid().ToString('N')).exe"
+  [IO.File]::WriteAllText($sample, 'MZ Nullsoft.NSIS')
+  $clean = [powershell]::Create()
+  try {
+    [void]$clean.AddScript((Get-BuildFunctionSource -Roots @('Invoke-InstallerInspector')) + "`nfunction Write-AppLog { }`nInvoke-InstallerInspector -InstallerPath '$sample'")
+    $read = @($clean.Invoke())[-1]
+    $missing = @($clean.Streams.Error | Where-Object { $_.Exception -is [Management.Automation.CommandNotFoundException] })
+    Assert ($read.InstallerType -eq 'NSIS' -and $read.AppID -and $read.SilentArgs -and -not $missing.Count) 'An installer is read in a runspace that holds only the collected functions'
+  } finally { $clean.Dispose(); Remove-Item -LiteralPath $sample }
+}
 $wingetJob = (Get-Item Function:\Start-WingetLookupJob).ScriptBlock.Ast
 $wingetList = @($wingetJob.Find({ param($n) $n -is [Management.Automation.Language.ForEachStatementAst] }, $true).Condition.FindAll({ param($n) $n -is [Management.Automation.Language.StringConstantExpressionAst] }, $true) | ForEach-Object Value)
 $wingetMissing = @(foreach ($name in $wingetList) {

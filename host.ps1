@@ -2025,6 +2025,12 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
 
   function resetInstaller() {
     inspected = false; window._selectedInstaller = null;
+    // A file still being read belongs to the form that was just cleared.
+    if ($('#drop').classList.contains('reading')) {
+      $('#drop').classList.remove('reading');
+      $('#drop-title').textContent = dropTitle;
+      send('cancel-inspection', {});
+    }
     $('#inspect').style.display = 'none'; $('#drop').style.display = 'block';
     $('#btn-build').disabled = true;
     builderProgress();
@@ -18559,9 +18565,9 @@ function Set-AppMemoryTestResult {
 }
 
 function Start-BackgroundAction {
-  # Runs $Script with the engine functions it needs off the UI thread, then sends $_result to the page as $Event.
+  # Runs $Script with the engine functions it needs off the UI thread, then sends $_result to the page as $Event, if one is named.
   # Write-Step/OK/Warn/Fail/Info lines in the job reach the page as $LogEvent while it runs.
-  param($Wv, [string[]]$Roots, [hashtable]$Variables, [string]$Script, [string]$Event, [scriptblock]$OnDone, [int]$TimeoutSeconds = 900, [string]$LogEvent)
+  param($Wv, [string[]]$Roots, [hashtable]$Variables, [string]$Script, [string]$Event, [scriptblock]$OnDone, [int]$TimeoutSeconds = 900, [string]$LogEvent, [int]$PollMilliseconds = 300)
   $result = [hashtable]::Synchronized(@{})
   $log = [System.Collections.Concurrent.ConcurrentQueue[hashtable]]::new()
   $rs = [runspacefactory]::CreateRunspace(); $rs.Open()
@@ -18582,7 +18588,7 @@ function Write-Info { param([string]$m) $_log.Enqueue(@{ tone = 'info'; text = $
   $handle = $ps.BeginInvoke()
   $started = [Diagnostics.Stopwatch]::StartNew()
   $timer = New-Object System.Windows.Threading.DispatcherTimer
-  $timer.Interval = [TimeSpan]::FromMilliseconds(300)
+  $timer.Interval = [TimeSpan]::FromMilliseconds($PollMilliseconds)
   $timer.Add_Tick({
     $line = $null
     while ($log.TryDequeue([ref]$line)) { if ($LogEvent) { Send-ToPage $Wv $LogEvent $line } }
@@ -18592,7 +18598,7 @@ function Write-Info { param([string]$m) $_log.Enqueue(@{ tone = 'info'; text = $
     if (-not $handle.IsCompleted) { $result.ok = $false; $result.message = 'Timed out.'; $ps.BeginStop($null, $null) | Out-Null }
     else { try { $ps.EndInvoke($handle) | Out-Null } catch { $result.ok = $false; $result.message = $_.Exception.Message }; $ps.Dispose(); $rs.Dispose() }
     if ($OnDone) { & $OnDone $result }
-    Send-ToPage $Wv $Event ([hashtable]$result)
+    if ($Event) { Send-ToPage $Wv $Event ([hashtable]$result) }
   }.GetNewClosure())
   $timer.Start()
 }
@@ -18653,9 +18659,38 @@ $window.Add_StateChanged({ Update-PageInset })
 $window.Add_SourceInitialized({ $window.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Loaded, [action]{ Update-PageInset }) | Out-Null })
 $window.Add_DpiChanged({ Update-PageInset })
 
-function Send-InstallerInspection([string]$Path) {
+# Id names the newest read; the result of an older one is dropped.
+$__inspection = @{ Id = 0; Busy = $false }
+
+function Start-InstallerInspection([string]$Path) {
+  # Reads the installer off the UI thread, so the window keeps responding however large the file is.
+  $__inspection.Id++
+  $__inspection.Busy = $true
+  $id = $__inspection.Id
+  $current = $__inspection
   try {
-    $d = Invoke-InstallerInspector -InstallerPath $Path
+    Start-BackgroundAction -Wv $wv -Roots @('Invoke-InstallerInspector') -Variables @{ _path = $Path } -TimeoutSeconds 180 -PollMilliseconds 50 -Script @'
+$_result.warnings = [Collections.ArrayList]::new()
+function Write-AppLog { param([string]$Message, [string]$Level) [void]$_result.warnings.Add($Message) }
+$_result.details = Invoke-InstallerInspector -InstallerPath $_path
+$_result.ok = $true
+'@ -OnDone {
+      param($result)
+      foreach ($warning in $result.warnings) { Write-AppLog $warning WARN }
+      if ($id -ne $current.Id) { return }
+      $current.Busy = $false
+      Send-InstallerInspection -Path $Path -Result $result
+    }.GetNewClosure()
+  } catch {
+    $__inspection.Busy = $false
+    Send-InstallerInspection -Path $Path -Result @{ ok = $false; message = $_.Exception.Message }
+  }
+}
+
+function Send-InstallerInspection([string]$Path, [hashtable]$Result) {
+  try {
+    if (-not $Result.ok) { throw $(if ($Result.message) { $Result.message } else { 'Reading it did not finish.' }) }
+    $d = $Result.details
     # Tags stay a word or two; the explanation opens when the tag is clicked.
     $names = @{ InnoSetup = 'Inno Setup'; WiXBurn = 'WiX Burn'; '7ZipSFX' = '7-Zip SFX'; AdvancedInstaller = 'Advanced Installer'; SetupFactory = 'Setup Factory' }
     $chips = @()
@@ -18738,12 +18773,16 @@ try {
                 if ($ofd.ShowDialog($window)) { $pickedPath = $ofd.FileName }
               }
               if ($pickedPath) {
-                # Reading a large installer takes seconds; the page says so before the read starts.
                 Send-ToPage $wv 'installer-reading' @{ name = [IO.Path]::GetFileName($pickedPath) }
-                $window.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{ Send-InstallerInspection $pickedPath }.GetNewClosure()) | Out-Null
-              } else {
+                Start-InstallerInspection $pickedPath
+              } elseif (-not $__inspection.Busy) {
+                # Closing the dialog leaves a file that is still being read alone.
                 Send-ToPage $wv 'browse-installer-result' @{ ok = $false }
               }
+            }
+            'cancel-inspection' {
+              $__inspection.Id++
+              $__inspection.Busy = $false
             }
             'get-fleet' {
               try {

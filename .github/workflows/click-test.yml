@@ -89,6 +89,19 @@ jobs:
           catch { Write-Host "::error::$($_.Exception.Message)%0A$($_.InvocationInfo.PositionMessage -replace "`r?`n", '%0A')"; exit 1 }
           if ($LASTEXITCODE) { Write-Host "::error::click-test.ps1 exit code $LASTEXITCODE"; exit $LASTEXITCODE }
 
+      # Annotations are readable on a public repo without a token and hold 4096 characters each.
+      - name: Progress window picture
+        if: always()
+        shell: powershell
+        run: |
+          $shots = @(Get-ChildItem "$env:RUNNER_TEMP\click-test-shots\opening-*.jpg" -ErrorAction SilentlyContinue | Sort-Object Name)
+          if ($shots.Count) {
+            $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes($shots[[int][Math]::Floor($shots.Count / 2)].FullName))
+            for ($i = 0; $i * 4000 -lt $data.Length -and $i -lt 10; $i++) {
+              Write-Host "::notice title=Progress window $i::$($data.Substring($i * 4000, [Math]::Min(4000, $data.Length - $i * 4000)))"
+            }
+          }
+
       - name: App log
         if: always()
         shell: powershell
