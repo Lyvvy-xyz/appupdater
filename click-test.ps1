@@ -168,8 +168,7 @@ $proc = Start-App
     Save-OpeningShot
     try {
       $list = Invoke-RestMethod "http://127.0.0.1:$Port/json/list" -TimeoutSec 2
-      # While opening, a second, empty page belongs to the browser that was started early.
-      $target = $list | Where-Object { $_.type -eq 'page' -and $_.title -eq 'AppUpdater' } | Select-Object -First 1
+      $target = $list | Where-Object { $_.type -eq 'page' } | Select-Object -First 1
       if ($target) { break }
     } catch {}
   }
@@ -466,9 +465,15 @@ window.__errors = [];
     Wait-Js "document.getElementById('licence-status').textContent.indexOf('Licensed to Click Test Ltd, 1 seat, until') === 0"
     Assert ((Eval-Js "document.getElementById('licence-enter').hidden && !document.getElementById('btn-licence-remove').hidden && document.getElementById('btn-licence-buy').hidden") -eq $true) 'Licence card shows the signed licence and offers to remove the key'
     Assert ((Get-Text '#edition') -match '^Licence ends in (29|30) days$') 'The title bar says when the licence is about to end'
-    Eval-Js "renderLicence({ state: 'none', customer: '', seats: 0, expires: '', id: '', freeApps: 3, usedApps: 3, appIds: ['one', 'two', 'three'], salesEmail: 'sales@example.com' })" | Out-Null
-    Assert ((Get-Text '#edition') -like 'Free *3 of 3 apps') 'The title bar shows the free edition and how much of it is used'
-    Assert ((Eval-Js "licenceStops('four') && !licenceStops('TWO')") -eq $true) 'The free edition stops a fourth app and still allows a rebuild'
+    # Drawn and read in one step: a licence reply still on its way would draw over it.
+    $free = Eval-Js @'
+(function () {
+  renderLicence({ state: 'none', customer: '', seats: 0, expires: '', id: '', freeApps: 3, usedApps: 3, appIds: ['one', 'two', 'three'], salesEmail: 'sales@example.com' });
+  return document.getElementById('edition').textContent + '|' + (licenceStops('four') && !licenceStops('TWO'));
+})()
+'@
+    Assert ($free -like 'Free *3 of 3 apps|*') "The title bar shows the free edition and how much of it is used: $free"
+    Assert ($free -like '*|true') 'The free edition stops a fourth app and still allows a rebuild'
     Eval-Js "send('get-licence', {})" | Out-Null
     Wait-Js "document.getElementById('edition').textContent.indexOf('Licence ends') === 0"
     Invoke-Click '#btn-export-recovery'

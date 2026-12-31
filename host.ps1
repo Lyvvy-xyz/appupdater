@@ -18143,57 +18143,6 @@ try {
 # WebView2Loader.dll is loaded from the script folder.
 $env:PATH = "$PSScriptRoot;$env:PATH"
 
-# The window must use the same folder and arguments, or WebView2 refuses to share the browser that is already running.
-# APPUPDATER_DEBUG_PORT enables the remote debugging port.
-$__browser = [hashtable]::Synchronized(@{
-  Folder = Join-Path $env:LOCALAPPDATA 'AppUpdater\WebView2'
-  Arguments = $(if ($env:APPUPDATER_DEBUG_PORT) { "--remote-debugging-port=$($env:APPUPDATER_DEBUG_PORT)" } else { '' })
-  Close = $false; Note = ''
-})
-
-function Start-BrowserEarly {
-  # Starts the browser processes on a thread of their own while the engine loads. A hidden, empty view keeps them alive
-  # until the window has its own. If this fails, the window starts the browser itself.
-  try {
-    $rs = [runspacefactory]::CreateRunspace([Management.Automation.Runspaces.InitialSessionState]::CreateDefault2())
-    $rs.ApartmentState = 'STA'; $rs.ThreadOptions = 'ReuseThread'
-    $rs.Open()
-    $rs.SessionStateProxy.SetVariable('browser', $__browser)
-    $rs.SessionStateProxy.SetVariable('began', $__startup.Began)
-    $ps = [powershell]::Create()
-    $ps.Runspace = $rs
-    [void]$ps.AddScript({
-      $work = @{ Environment = $null; View = $null; Ready = $false }
-      $clock = [Windows.Threading.DispatcherTimer]::new()
-      $clock.Interval = [TimeSpan]::FromMilliseconds(15)
-      $clock.Add_Tick({
-        try {
-          if (-not $work.Environment) {
-            $options = [Microsoft.Web.WebView2.Core.CoreWebView2EnvironmentOptions]::new()
-            if ($browser.Arguments) { $options.AdditionalBrowserArguments = $browser.Arguments }
-            $work.Environment = [Microsoft.Web.WebView2.Core.CoreWebView2Environment]::CreateAsync($null, $browser.Folder, $options)
-          } elseif (-not $work.View) {
-            # -3 is HWND_MESSAGE: a parent that is never on screen.
-            if ($work.Environment.IsCompleted) { $work.View = $work.Environment.GetAwaiter().GetResult().CreateCoreWebView2ControllerAsync([IntPtr]::new(-3)) }
-          } elseif ($work.View.IsCompleted) {
-            $view = $work.View.GetAwaiter().GetResult()
-            if (-not $work.Ready) { $work.Ready = $true; $browser.Note = 'browser ready at {0:0.0}s' -f ((Get-Date) - $began).TotalSeconds }
-            if ($browser.Close) { $clock.Stop(); $view.Close(); [Windows.Threading.Dispatcher]::ExitAllFrames() }
-          }
-        } catch {
-          $browser.Note = "early browser start failed ($($_.Exception.Message))"
-          $clock.Stop()
-          [Windows.Threading.Dispatcher]::ExitAllFrames()
-        }
-      })
-      $clock.Start()
-      [Windows.Threading.Dispatcher]::Run()
-    })
-    [void]$ps.BeginInvoke()
-  } catch { $__browser.Note = "early browser start failed ($($_.Exception.Message))" }
-}
-Start-BrowserEarly
-
 try { . $__engine -LoadFunctionsOnly }
 catch { Stop-Startup 'The AppUpdater engine could not be loaded.' "$($_.Exception.Message)`n$($_.ScriptStackTrace)" }
 Set-StartupStep 'Preparing the window' 62
@@ -18788,16 +18737,19 @@ try {
     } finally { $waitTimer.Stop() }
   }
 
+  # APPUPDATER_DEBUG_PORT enables the remote debugging port.
   $envOptions = [Microsoft.Web.WebView2.Core.CoreWebView2EnvironmentOptions]::new()
-  if ($__browser.Arguments) { $envOptions.AdditionalBrowserArguments = $__browser.Arguments }
-  $envTask = [Microsoft.Web.WebView2.Core.CoreWebView2Environment]::CreateAsync($null, $__browser.Folder, $envOptions)
+  if ($env:APPUPDATER_DEBUG_PORT) {
+    $envOptions.AdditionalBrowserArguments = "--remote-debugging-port=$($env:APPUPDATER_DEBUG_PORT)"
+  }
+  $envTask = [Microsoft.Web.WebView2.Core.CoreWebView2Environment]::CreateAsync(
+    $null, (Join-Path $env:LOCALAPPDATA 'AppUpdater\WebView2'), $envOptions
+  )
   Wait-UiTask $envTask
   $env = $envTask.Result
 
   $initTask = $wv.EnsureCoreWebView2Async($env)
   Wait-UiTask $initTask
-  $__browser.Close = $true
-  if ($__browser.Note) { $__startup.Marks.Add($__browser.Note) }
   $wv.CoreWebView2.Settings.AreDevToolsEnabled = $false
   $wv.CoreWebView2.Settings.AreDefaultContextMenusEnabled = $false
 

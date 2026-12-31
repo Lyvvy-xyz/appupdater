@@ -89,18 +89,6 @@ jobs:
           catch { Write-Host "::error::$($_.Exception.Message)%0A$($_.InvocationInfo.PositionMessage -replace "`r?`n", '%0A')"; exit 1 }
           if ($LASTEXITCODE) { Write-Host "::error::click-test.ps1 exit code $LASTEXITCODE"; exit $LASTEXITCODE }
 
-      - name: Opening times with and without the early browser start
-        if: always()
-        shell: powershell
-        run: |
-          $text = [IO.File]::ReadAllText("$PWD\host.ps1")
-          $plain = [regex]::Replace($text, '(?m)^Start-BrowserEarly(?=\r?$)', '')
-          if ($plain -eq $text) { throw 'No early start to remove.' }
-          [IO.File]::WriteAllText("$PWD\plain.ps1", $plain, (New-Object Text.UTF8Encoding $true))
-          [IO.File]::WriteAllText("$PWD\early.ps1", $text, (New-Object Text.UTF8Encoding $true))
-          Invoke-WebRequest 'https://github.com/Lyvvy-xyz/Appupdater/releases/download/v53.0.0/AppUpdater.ps1' -OutFile v5300.ps1 -UseBasicParsing
-          .\tests\open-time.ps1 -HostPath "$PWD\v5300.ps1", "$PWD\plain.ps1", "$PWD\early.ps1"
-
       # Annotations are readable on a public repo without a token and hold 4096 characters each.
       - name: Progress window picture
         if: always()
