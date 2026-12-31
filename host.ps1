@@ -10,7 +10,7 @@ $__UiHtml = @'
 <meta charset="UTF-8">
 <title>AppUpdater</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{
   --void:#0D0E10; --panel:#131417; --panel-2:#191B1F;
@@ -175,6 +175,9 @@ body.colorblind-safe .toast.err b i{border-radius:1px}
 .drop:hover .drop-ico{transform:translateY(-3px);color:var(--signal)}
 .drop-ico{color:var(--faint);transition:all .25s var(--ease);margin-bottom:8px}
 .drop-ico svg{width:30px;height:30px}
+.drop.reading{pointer-events:none;border-style:solid;border-color:var(--signal)}
+.drop.reading .drop-ico{color:var(--signal);animation:reading 1.2s ease-in-out infinite alternate}
+@keyframes reading{from{opacity:.35}to{opacity:1}}
 .drop b{display:block;font-family:var(--font-d);font-weight:600;font-size:14px}
 .drop span{font-size:11.5px;color:var(--dim)}
 
@@ -267,6 +270,9 @@ body.colorblind-safe .toast.err b i{border-radius:1px}
 .toast b i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
 .toast.err b i{background:var(--bad);box-shadow:0 0 8px var(--bad)}
 .toast p{font-size:11.5px;color:var(--dim);margin-top:3px}
+.toast.err{cursor:pointer}
+.toast.err .life{animation-duration:12s}
+.toast.err:hover .life{animation-play-state:paused}
 .toast .life{position:absolute;bottom:0;left:0;height:2px;background:var(--grad);animation:life 4s linear forwards}
 @keyframes life{from{width:100%}to{width:0}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -370,6 +376,15 @@ kbd{display:inline-flex;align-items:center;font:500 10.5px var(--font-m);color:v
 #cmdk li b{font-weight:500;color:var(--ink);flex:1}
 #cmdk li.sel{background:var(--select)}
 #cmdk .foot{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--edge);font:11px var(--font-m);color:var(--faint)}
+.edition{cursor:pointer;flex-shrink:0;white-space:nowrap;margin-left:auto;background:none;color:var(--dim);border-color:var(--edge)}
+.edition:hover{border-color:currentColor}
+.edition:not([hidden]) + .cmd-btn{margin-left:0}
+/* The step names give way first, so the window buttons always fit. */
+.topbar > *{flex-shrink:0}
+.topbar > .pipe{flex-shrink:1;min-width:0}
+.pnode{min-width:0}
+.pdot{flex-shrink:0}
+.plabel{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cmd-btn{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px;border-radius:6px;border:1px solid var(--edge);background:var(--panel);color:var(--dim);font:12px var(--font-b);cursor:pointer;margin-left:auto}
 
 /* Shared page frame: a one-line header, then content that fills the window. */
@@ -631,6 +646,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     <div class="topbar" id="drag-region" style="cursor:move">
       <div class="crumb" id="crumb">AppUpdater</div>
       <div class="pipe" id="pipe" style="display:none"></div>
+      <button type="button" class="badge edition" id="edition" title="Licence" hidden></button>
       <button type="button" class="cmd-btn" id="cmd-open">Search or run a command <kbd>Ctrl K</kbd></button>
       <div style="display:flex;align-items:center;gap:4px;margin-left:12px">
         <button id="win-minimize" title="Minimize" style="width:30px;height:26px;border-radius:6px;display:grid;place-items:center;color:var(--dim);background:none;border:none;cursor:pointer">
@@ -703,7 +719,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
               <div id="app-source-card">
                 <div class="drop" id="drop">
                   <div class="drop-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg></div>
-                  <b>Drop an installer here</b>
+                  <b id="drop-title">Drop an installer here</b>
                   <span>or click to browse &middot; exe, msi, msix, appx, zip &middot; <kbd>Ctrl O</kbd></span>
                 </div>
                 <div id="inspect" style="display:none">
@@ -1411,13 +1427,17 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     t.className = 'toast' + (isErr ? ' err' : '');
     t.innerHTML = `<b><i></i>${escapeHtml(title)}</b><p>${escapeHtml(msg)}</p><span class="life"></span>`;
     $('#toasts').appendChild(t);
-    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 320); }, 4000);
+    // Errors stay long enough to read, wait under the pointer, and go when clicked.
+    const leave = () => { t.classList.add('out'); setTimeout(() => t.remove(), 320); };
+    if (isErr) { t.setAttribute('role', 'alert'); t.addEventListener('click', leave); t.querySelector('.life').addEventListener('animationend', leave); }
+    else setTimeout(leave, 4000);
   }
 
   // One in-app dialog for questions, choices and secrets. uiDialog resolves with the entered values, or null when
   // cancelled; uiProgress turns the same dialog into a live log for a long action.
   let uiDlgResolve = null, uiDlgFields = [];
   const uiDlg = () => $('#ui-dlg');
+  let licence = null;
   function uiFieldHtml(f) {
     const id = 'ui-f-' + f.id;
     if (f.type === 'checks') return `<fieldset class="ui-choice" data-field="${f.id}">${f.label ? `<legend class="lbl">${escapeHtml(f.label)}</legend>` : ''}`
@@ -2087,7 +2107,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
       const red = f.filter(x => x.level === 'red').length, amber = f.filter(x => x.level === 'amber').length;
       text = !f.length ? 'All checks pass.' : [red && `${red} blocking`, amber && `${amber} to review`].filter(Boolean).join(' \u00b7 ') + (red ? ' \u00b7 the build will stop until you override' : ' \u00b7 nothing blocks this build');
     }
-    $('#build-summary').textContent = text;
+    $('#build-summary').textContent = licenceStops($('#f-appid').value.trim()) ? licenceReason() + ' Rebuilding an app you already packaged still works.' : text;
     $('#checks-state').textContent = form.Kind === 'printer' ? 'not used for printers' : !inspected ? 'pick an installer' : !f ? 'running' : f.length ? `${f.length} found` : 'all pass';
     const glyph = { red: '\u2715', amber: '\u25B2' };
     $('#checks-list').innerHTML = (f || []).map(x => `<div class="check ${x.level}"><span class="g" aria-hidden="true">${glyph[x.level] || '\u25CF'}</span><span>${escapeHtml(x.message)}</span></div>`).join('') ||
@@ -2131,6 +2151,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     } else if (!$('#f-silentargs').value.trim() && !/\.(msi|msix|msixbundle|appx|appxbundle|zip)$/i.test(window._selectedInstaller || '')) {
       toast('Silent switch needed', 'AppUpdater does not recognise this installer. Enter its silent install switch first.', true); return;
     }
+    if (licenceStops($('#f-appid').value.trim())) { licenceDialog(licenceReason() + ' Your settings on this screen are kept.'); return; }
     if (form.Kind !== 'printer') {
       const simpleOnly = form.Mode !== 'simple' && form.SimplePkgTarget !== 'epm';
       if (/\.(msix|msixbundle|appx|appxbundle|zip)$/i.test(window._selectedInstaller || '') && (simpleOnly || form.SimplePkgTarget !== 'intunewin')) {
@@ -2208,7 +2229,13 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
       const { type, payload } = e.data;
       if (window._waiters && window._waiters[type]) { const w = window._waiters[type]; delete window._waiters[type]; setTimeout(() => w(payload)); }
       switch (type) {
+        case 'installer-reading':
+          $('#drop').classList.add('reading');
+          $('#drop-title').textContent = 'Reading ' + payload.name + '\u2026';
+          break;
         case 'browse-installer-result':
+          $('#drop').classList.remove('reading');
+          $('#drop-title').textContent = dropTitle;
           if (payload.ok) {
             window._selectedVersion = payload.detected && payload.detected.version || '';
             window._selectedInstaller = payload.path;
@@ -2402,6 +2429,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
           break;
         case 'build-done':
           window._lastBuiltAppId = $('#f-appid').value;
+          send('get-licence', {});
           $('#done-deployed').disabled = false;
           $('#done-step-test').className = 'now'; $('#done-step-intune').className = ''; $('#done-step-deploy').className = '';
           $('#progress-bar').style.width = '100%';
@@ -2513,6 +2541,10 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
           else $('#epm-status').textContent = payload.message;
           break;
         case 'licence-data': renderLicence(payload); break;
+        case 'licence-block':
+          goTo('build');
+          licenceDialog(payload.message);
+          break;
         case 'licence-result':
           $('#btn-licence-activate').disabled = false;
           if (payload.ok) { $('#f-licence-key').value = ''; toast('Licence', payload.message || 'Done.'); }
@@ -3079,13 +3111,44 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   $('#btn-open-output').addEventListener('click', function(){ send('open-folder', { which: 'output' }); });
   $('#btn-open-cache').addEventListener('click', function(){ send('open-folder', { which: 'cache' }); });
   $('#btn-open-log').addEventListener('click', function(){ send('open-folder', { which: 'log' }); });
+  const dropTitle = $('#drop-title').textContent;
+  const licenceDaysLeft = d => d.expires ? Math.floor((new Date(d.expires + 'T23:59:59Z') - Date.now()) / 864e5) : null;
+  const inDays = days => days < 1 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`;
+  function renderEdition(d) {
+    const days = licenceDaysLeft(d), left = d.freeApps - d.usedApps;
+    const [text, tone] = d.state === 'active' ? (days <= 30 ? [`Licence ends ${inDays(days)}`, 'wn'] : ['Licensed', 'ok'])
+      : d.state === 'expired' ? ['Licence ended', 'bad'] : d.state === 'invalid' ? ['Licence key not valid', 'bad']
+      : [`Free \u00b7 ${d.usedApps} of ${d.freeApps} apps`, left > 0 ? '' : 'wn'];
+    const el = $('#edition');
+    el.className = 'badge edition ' + tone; el.textContent = text; el.hidden = false;
+    el.title = d.state === 'active' ? `Licensed to ${d.customer} until ${d.expires}` : 'Open licence settings';
+  }
+  function openLicenceSettings() { goTo('worker'); setSettingsSeg('pc'); $('#licence-box').scrollIntoView({ block: 'center' }); }
+  async function licenceDialog(message) {
+    if (await uiDialog({ title: 'A licence is needed for this app', text: message, ok: 'Enter a licence key', cancel: 'Not now', extra: ['Buy a licence', () => send('open-buy', {})] })) {
+      openLicenceSettings(); $('#f-licence-key').focus();
+    }
+  }
+  $('#edition').addEventListener('click', openLicenceSettings);
+  const licenceReason = () => licence.state === 'expired' ? 'Your licence has ended, so new apps cannot be built.'
+    : licence.state === 'invalid' ? 'The saved licence key is not valid, so new apps cannot be built.'
+    : `The free edition covers ${licence.freeApps} apps and all ${licence.freeApps} are used.`;
+  // Mirrors Get-BuildLicenceBlock, which still decides when the build is sent.
+  function licenceStops(appId) {
+    return !!licence && licence.state !== 'active' && form.Kind !== 'printer' && !!appId && licence.usedApps >= licence.freeApps
+      && !(licence.appIds || []).some(id => id.toLowerCase() === appId.toLowerCase());
+  }
   function renderLicence(d) {
+    licence = d;
+    renderEdition(d);
+    updateSummary();
+    const days = licenceDaysLeft(d);
     const date = v => v ? new Date(v + 'T12:00:00').toLocaleDateString() : '';
     const left = Math.max(0, d.freeApps - d.usedApps);
     const seats = d.seats === 1 ? '1 seat' : `${d.seats} seats`;
     const lines = {
       none: `Free edition: ${d.usedApps} of ${d.freeApps} apps used${left ? `, ${left} left` : ''}. Rebuilding those apps stays free. To license more, email ${d.salesEmail}.`,
-      active: `Licensed to ${d.customer}, ${seats}, until ${date(d.expires)}.`,
+      active: `Licensed to ${d.customer}, ${seats}, until ${date(d.expires)}.` + (days <= 30 ? ` That is ${inDays(days)}. Email ${d.salesEmail} to renew.` : ''),
       expired: `The licence for ${d.customer} ended ${date(d.expires)}. Remembered apps still rebuild; email ${d.salesEmail} to renew.`,
       invalid: 'The saved licence key is not valid. Paste the key from your licence email again.'
     };
@@ -4226,6 +4289,7 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
   send('get-history', {});
   send('get-psadt-stock-assets', {});
   send('get-status', {});
+  send('page-ready', {});
   // The status line also covers catalogues that finish downloading after launch.
   setInterval(() => send('get-status', {}), 60000);
 
@@ -4274,10 +4338,8 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     else if (!ctrl && !e.altKey && !typing && /^[1-6]$/.test(e.key) && $('#test-modal').style.display !== 'flex') goTo(railScreens[Number(e.key) - 1]);
   });
 
-  window._gotFleetData = false;
-  setTimeout(() => {
-    if (!window._gotFleetData) renderFleet([]);
-  }, 5000);
+  // An empty fleet is only shown once the host has said it is empty.
+  setTimeout(() => { if (!window._gotFleetData) $('#fleet-summary').textContent = 'Still reading your apps\u2026'; }, 5000);
 </script>
 </body>
 </html>
@@ -4287,12 +4349,204 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
 # APPUPDATER_NO_ELEVATE=1 skips elevation for unattended test runs.
 $__principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not $__principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -and $env:APPUPDATER_NO_ELEVATE -ne '1') {
-  $__args = @('-Sta', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"{0}"' -f $PSCommandPath))
-  Start-Process (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -ArgumentList ($__args -join ' ')
-  exit 0
+  $__args = @('-NoProfile', '-Sta', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"{0}"' -f $PSCommandPath))
+  try {
+    Start-Process (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -ArgumentList ($__args -join ' ') -ErrorAction Stop
+    exit 0
+  } catch {
+    Add-Type -AssemblyName PresentationFramework
+    [System.Windows.MessageBox]::Show(
+      "AppUpdater needs administrator rights to build and test packages, and did not get them, so it has not opened.`n`n$($_.Exception.Message)`n`nOpen it again and choose Yes when Windows asks.",
+      'AppUpdater', 'OK', 'Warning') | Out-Null
+    exit 1
+  }
 }
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+
+# Closed is true whenever no splash window is on screen.
+$__splash = [hashtable]::Synchronized(@{ Step = 'Starting'; Percent = 4; OnTop = $false; Close = $false; CloseAt = $null; Closed = $true })
+$__startup = @{ Began = [Diagnostics.Process]::GetCurrentProcess().StartTime; Marks = [Collections.Generic.List[string]]::new(); Opened = $false }
+$__splash.Xaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="AppUpdater is opening" Width="400" Height="148" WindowStyle="None" ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+  Background="#131417" BorderBrush="#24262B" BorderThickness="1" FontFamily="Segoe UI" UseLayoutRounding="True">
+  <Grid Margin="24,24,24,22">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <StackPanel Orientation="Horizontal">
+      <Border Width="36" Height="36" CornerRadius="8" Background="#FF7A1A">
+        <Viewbox Width="20" Height="20">
+          <Path Width="24" Height="24" Stroke="#131417" StrokeThickness="2.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+            Data="M4,12 A8,8 0 0 1 18,6.8 M20,12 A8,8 0 0 1 6,17.2 M17.5,4.5 V7.5 H14.5 M6.5,19.5 V16.5 H9.5"/>
+        </Viewbox>
+      </Border>
+      <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+        <TextBlock Text="AppUpdater" FontSize="16" FontWeight="SemiBold" Foreground="#ECEAE4"/>
+        <TextBlock x:Name="StepText" FontSize="12" Foreground="#A3A19A" Margin="0,2,0,0" Text="Starting"/>
+      </StackPanel>
+    </StackPanel>
+    <Border x:Name="Track" Grid.Row="2" Height="4" CornerRadius="2" Background="#24262B">
+      <Border x:Name="Bar" Width="0" CornerRadius="2" HorizontalAlignment="Left" Background="#FF7A1A"/>
+    </Border>
+  </Grid>
+</Window>
+'@
+
+function Start-Splash {
+  # Runs on a thread of its own, so it keeps moving while the main thread is busy loading.
+  try {
+    $rs = [runspacefactory]::CreateRunspace([Management.Automation.Runspaces.InitialSessionState]::CreateDefault2())
+    $rs.ApartmentState = 'STA'; $rs.ThreadOptions = 'ReuseThread'
+    $rs.Open()
+    $rs.SessionStateProxy.SetVariable('splash', $__splash)
+    $ps = [powershell]::Create()
+    $ps.Runspace = $rs
+    [void]$ps.AddScript({
+      try {
+        $win = [Windows.Markup.XamlReader]::Parse($splash.Xaml)
+        $track = $win.FindName('Track'); $bar = $win.FindName('Bar'); $stepText = $win.FindName('StepText')
+        $shown = @{ Percent = 0.0 }
+        $clock = [Windows.Threading.DispatcherTimer]::new()
+        $clock.Interval = [TimeSpan]::FromMilliseconds(40)
+        $clock.Add_Tick({
+          if ($splash.Close -or ($splash.CloseAt -and [DateTime]::UtcNow -gt $splash.CloseAt)) { $clock.Stop(); $win.Close(); return }
+          if ($stepText.Text -ne $splash.Step) { $stepText.Text = $splash.Step }
+          if ($win.Topmost -ne $splash.OnTop) { $win.Topmost = $splash.OnTop }
+          # Runs up to the current step, then creeps a little further so a long step still moves.
+          $goal = [double]$splash.Percent
+          if ($shown.Percent -lt $goal) { $shown.Percent += ($goal - $shown.Percent) * 0.2 + 0.05 }
+          else { $shown.Percent += ([Math]::Min(98, $goal + 12) - $shown.Percent) * 0.004 }
+          $bar.Width = [Math]::Max(0, $track.ActualWidth * [Math]::Min(100, $shown.Percent) / 100)
+        })
+        $clock.Start()
+        [void]$win.ShowDialog()
+        $clock.Stop()
+      } finally { $splash.Closed = $true }
+    })
+    $__splash.Closed = $false
+    [void]$ps.BeginInvoke()
+  } catch { $__splash.Closed = $true }
+}
+
+function Close-Splash {
+  # Waits for the window to go, so a message box shown next is not left underneath it.
+  $__splash.Close = $true
+  for ($i = 0; $i -lt 40 -and -not $__splash.Closed; $i++) { Start-Sleep -Milliseconds 25 }
+}
+
+function Set-StartupStep([string]$Step, [int]$Percent) {
+  $__startup.Marks.Add(('{0} at {1:0.0}s' -f $Step, ((Get-Date) - $__startup.Began).TotalSeconds))
+  $__splash.Step = $Step
+  $__splash.Percent = $Percent
+}
+
+function Stop-Startup([string]$Message, [string]$Detail) {
+  # The console is hidden, so an uncaught error here would end AppUpdater without a word.
+  Close-Splash
+  $folder = Join-Path $env:ProgramData 'AppUpdater'
+  try {
+    [void][IO.Directory]::CreateDirectory($folder)
+    Add-Content -LiteralPath (Join-Path $folder 'AppUpdater.log') -Value "$(Get-Date -Format s) [FATAL] $Message $Detail" -Encoding UTF8 -ErrorAction Stop
+  } catch { Write-Warning "The startup error could not be logged: $($_.Exception.Message)" }
+  [System.Windows.MessageBox]::Show("$Message`n`n$Detail", 'AppUpdater could not open', 'OK', 'Error') | Out-Null
+  exit 1
+}
+
+Start-Splash
+
+# Compiled once, in the background: each Add-Type with C# source starts the compiler, which takes longer than most of startup.
+$__nativeSource = @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace Native {
+    public static class Win32 {
+        [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+        [DllImport("kernel32.dll")] public static extern bool FreeConsole();
+        [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+        [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    }
+}
+
+namespace AppUpdater {
+    public static class Win32Drag {
+        [DllImport("user32.dll")] public static extern bool ReleaseCapture();
+        [DllImport("user32.dll")] public static extern int SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
+        [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+        [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+        [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hWnd, int attr, out RECT rect, int size);
+    }
+}
+
+public class WinCredManager {
+    [DllImport("advapi32.dll", EntryPoint="CredWriteW", CharSet=CharSet.Unicode, SetLastError=true)]
+    public static extern bool CredWrite([In] ref CREDENTIAL cred, [In] uint flags);
+
+    [DllImport("advapi32.dll", EntryPoint="CredReadW", CharSet=CharSet.Unicode, SetLastError=true)]
+    public static extern bool CredRead(string target, uint type, uint flags, out IntPtr credPtr);
+
+    [DllImport("advapi32.dll", EntryPoint="CredDeleteW", CharSet=CharSet.Unicode, SetLastError=true)]
+    public static extern bool CredDelete(string target, uint type, uint flags);
+
+    [DllImport("advapi32.dll", SetLastError=true)]
+    public static extern void CredFree([In] IntPtr buffer);
+
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+    public struct CREDENTIAL {
+        public uint Flags;
+        public uint Type;
+        public string TargetName;
+        public string Comment;
+        public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
+        public uint CredentialBlobSize;
+        public IntPtr CredentialBlob;
+        public uint Persist;
+        public uint AttributeCount;
+        public IntPtr Attributes;
+        public string TargetAlias;
+        public string UserName;
+    }
+
+    public const uint CRED_TYPE_GENERIC        = 1;
+    public const uint CRED_PERSIST_LOCAL_MACHINE = 2;
+
+    public static bool Write(string target, string username, string secret) {
+        byte[] blob = Encoding.Unicode.GetBytes(secret);
+        var c = new CREDENTIAL {
+            Type             = CRED_TYPE_GENERIC,
+            TargetName       = target,
+            CredentialBlobSize = (uint)blob.Length,
+            CredentialBlob   = Marshal.AllocHGlobal(blob.Length),
+            Persist          = CRED_PERSIST_LOCAL_MACHINE,
+            UserName         = username
+        };
+        try {
+            Marshal.Copy(blob, 0, c.CredentialBlob, blob.Length);
+            return CredWrite(ref c, 0);
+        } finally { Marshal.FreeHGlobal(c.CredentialBlob); }
+    }
+
+    public static string Read(string target) {
+        IntPtr ptr;
+        if (!CredRead(target, CRED_TYPE_GENERIC, 0, out ptr)) return null;
+        try {
+            var c = Marshal.PtrToStructure<CREDENTIAL>(ptr);
+            if (c.CredentialBlobSize == 0) return null;
+            byte[] blob = new byte[c.CredentialBlobSize];
+            Marshal.Copy(c.CredentialBlob, blob, 0, blob.Length);
+            return Encoding.Unicode.GetString(blob);
+        } finally { CredFree(ptr); }
+    }
+
+    public static bool Delete(string target) {
+        return CredDelete(target, CRED_TYPE_GENERIC, 0);
+    }
+}
+'@
+$__nativeJob = [powershell]::Create()
+[void]$__nativeJob.AddScript('param($Source) Add-Type -TypeDefinition $Source -ErrorAction Stop').AddArgument($__nativeSource)
+$__nativeWait = $__nativeJob.BeginInvoke()
 
 # The engine, as plain text. Each line carries a leading '|' so that none of the engine's own lines
 # starting with '@ can end this here-string; the '|' is stripped when it is loaded below.
@@ -4310,21 +4564,16 @@ $__CoreText = @'
 |Set-StrictMode -Off
 |$ErrorActionPreference = 'Continue'
 |
-|# Retried: the console handle can lag behind a hidden UAC relaunch.
-|Add-Type -Name Win32 -Namespace Native -MemberDefinition `
-|  '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);'
-|$consoleHandle = [System.IntPtr]::Zero
-|for ($i = 0; $i -lt 10 -and $consoleHandle -eq [System.IntPtr]::Zero; $i++) {
-|  $consoleHandle = ([System.Diagnostics.Process]::GetCurrentProcess()).MainWindowHandle
-|  if ($consoleHandle -eq [System.IntPtr]::Zero) { Start-Sleep -Milliseconds 50 }
-|}
-|if ($consoleHandle -ne [System.IntPtr]::Zero) {
-|  [Native.Win32]::ShowWindow($consoleHandle, 0) | Out-Null
-|} else {
-|  Add-Type -Name Win32Console -Namespace Native -ErrorAction SilentlyContinue `
-|    -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool FreeConsole();'
-|  [Native.Win32Console]::FreeConsole() | Out-Null
-|}
+|# host.ps1 compiles Native.Win32 and WinCredManager before it loads this engine. A console that is already hidden,
+|# or drawn by Windows Terminal, has no visible window of its own to hide.
+|try {
+|  $consoleHandle = [Native.Win32]::GetConsoleWindow()
+|  if ($consoleHandle -ne [System.IntPtr]::Zero -and [Native.Win32]::IsWindowVisible($consoleHandle)) {
+|    [Native.Win32]::ShowWindow($consoleHandle, 0) | Out-Null
+|  } else {
+|    [Native.Win32]::FreeConsole() | Out-Null
+|  }
+|} catch { Write-Warning "The console window stays open: $($_.Exception.Message)" }
 |
 |# $MyInvocation.MyCommand.Path is empty under Start-Process -WindowStyle Hidden.
 |$ScriptPath = if ($MyInvocation.MyCommand.Path) { $MyInvocation.MyCommand.Path }
@@ -4348,7 +4597,7 @@ $__CoreText = @'
 |$currentPrincipal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 |if (-not $currentPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -and $env:APPUPDATER_NO_ELEVATE -ne '1') {
 |  $argList = @(
-|    '-Sta','-ExecutionPolicy','Bypass','-WindowStyle','Hidden',
+|    '-NoProfile','-Sta','-ExecutionPolicy','Bypass','-WindowStyle','Hidden',
 |    '-File', ('"{0}"' -f $ScriptPath)
 |  )
 |  if ($InstallerPath) {
@@ -4365,7 +4614,7 @@ $__CoreText = @'
 |$_mutexAcquired = $false
 |try { $_mutexAcquired = $global:_mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $_mutexAcquired = $true }
 |if (-not $_mutexAcquired) {
-|    Add-Type -AssemblyName PresentationFramework
+|    Close-Splash
 |    [System.Windows.MessageBox]::Show(
 |        'AppUpdater is already running.',
 |        'AppUpdater', 'OK', 'Information') | Out-Null
@@ -4380,7 +4629,7 @@ $__CoreText = @'
 |  $_envWarnings += "PowerShell $($PSVersionTable.PSVersion) is below the minimum required version 5.1."
 |}
 |if ($_envWarnings) {
-|  Add-Type -AssemblyName PresentationFramework
+|  Close-Splash
 |  [System.Windows.MessageBox]::Show(
 |    "AppUpdater may not work correctly on this system:`n`n$($_envWarnings -join "`n`n")`n`nYou can continue, but some features may not work as expected.",
 |    'Compatibility Warning', 'OK', 'Warning') | Out-Null
@@ -6594,77 +6843,6 @@ $__CoreText = @'
 |# The bearer token lives in Windows Credential Manager; the config file holds only a sentinel.
 |$global:_DpapiPrefix  = 'DPAPI:'   # kept for migration detection
 |$global:_CredMgrSentinel = 'CREDMGR'  # stored in config to indicate Cred Mgr use
-|
-|Add-Type -TypeDefinition @'
-|using System;
-|using System.Runtime.InteropServices;
-|using System.Text;
-|
-|public class WinCredManager {
-|    [DllImport("advapi32.dll", EntryPoint="CredWriteW", CharSet=CharSet.Unicode, SetLastError=true)]
-|    public static extern bool CredWrite([In] ref CREDENTIAL cred, [In] uint flags);
-|
-|    [DllImport("advapi32.dll", EntryPoint="CredReadW", CharSet=CharSet.Unicode, SetLastError=true)]
-|    public static extern bool CredRead(string target, uint type, uint flags, out IntPtr credPtr);
-|
-|    [DllImport("advapi32.dll", EntryPoint="CredDeleteW", CharSet=CharSet.Unicode, SetLastError=true)]
-|    public static extern bool CredDelete(string target, uint type, uint flags);
-|
-|    [DllImport("advapi32.dll", SetLastError=true)]
-|    public static extern void CredFree([In] IntPtr buffer);
-|
-|    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
-|    public struct CREDENTIAL {
-|        public uint Flags;
-|        public uint Type;
-|        public string TargetName;
-|        public string Comment;
-|        public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
-|        public uint CredentialBlobSize;
-|        public IntPtr CredentialBlob;
-|        public uint Persist;
-|        public uint AttributeCount;
-|        public IntPtr Attributes;
-|        public string TargetAlias;
-|        public string UserName;
-|    }
-|
-|    public const uint CRED_TYPE_GENERIC        = 1;
-|    public const uint CRED_PERSIST_LOCAL_MACHINE = 2;
-|
-|    public static bool Write(string target, string username, string secret) {
-|        byte[] blob = Encoding.Unicode.GetBytes(secret);
-|        var c = new CREDENTIAL {
-|            Type             = CRED_TYPE_GENERIC,
-|            TargetName       = target,
-|            CredentialBlobSize = (uint)blob.Length,
-|            CredentialBlob   = Marshal.AllocHGlobal(blob.Length),
-|            Persist          = CRED_PERSIST_LOCAL_MACHINE,
-|            UserName         = username
-|        };
-|        try {
-|            Marshal.Copy(blob, 0, c.CredentialBlob, blob.Length);
-|            return CredWrite(ref c, 0);
-|        } finally { Marshal.FreeHGlobal(c.CredentialBlob); }
-|    }
-|
-|    public static string Read(string target) {
-|        IntPtr ptr;
-|        if (!CredRead(target, CRED_TYPE_GENERIC, 0, out ptr)) return null;
-|        try {
-|            var c = Marshal.PtrToStructure<CREDENTIAL>(ptr);
-|            if (c.CredentialBlobSize == 0) return null;
-|            byte[] blob = new byte[c.CredentialBlobSize];
-|            Marshal.Copy(c.CredentialBlob, blob, 0, blob.Length);
-|            return Encoding.Unicode.GetString(blob);
-|        } finally { CredFree(ptr); }
-|    }
-|
-|    public static bool Delete(string target) {
-|        return CredDelete(target, CRED_TYPE_GENERIC, 0);
-|    }
-|}
-|'@ -ErrorAction SilentlyContinue
 |
 |function Protect-ManifestToken {
 |  # Falls back to DPAPI when Credential Manager is unavailable.
@@ -14094,9 +14272,8 @@ $__CoreText = @'
 |
 |  $combinedError = Test-PSSyntaxErrors -Code $combinedScriptContent
 |  if ($combinedError) { throw "Generated endpoint script is invalid: $combinedError" }
-|  $combinedB64 = [Convert]::ToBase64String(
-|    [System.Text.Encoding]::UTF8.GetBytes($combinedScriptContent)
-|  )
+|  # Readable in the package. The leading '|' keeps a line of the script that starts with '@ from ending the here-string.
+|  $combinedText = $combinedScriptContent -replace '(?m)^', '|'
 |
 |  $printerStagingBlock = ''
 |  if ($PackageKind -eq 'Printer') {
@@ -14167,7 +14344,9 @@ $__CoreText = @'
 |
 |# SECTION 2 — Write $AppID.ps1 (single combined script)
 |Write-Host "Writing $AppID.ps1..."
-|`$combinedContent = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$combinedB64'))
+|`$combinedContent = @'
+|$combinedText
+|'@ -replace '(?m)^\|', ''
 |`$combinedContent | Out-File `$AppScript -Encoding UTF8 -Force
 |Write-Host "  OK $AppID.ps1 written"
 |$printerStagingBlock
@@ -17794,20 +17973,30 @@ $__CoreText = @'
 |}
 |
 '@
+# Run from memory under this file's path: nothing is written to disk to be executed as administrator, and an
+# 'exit' in the engine ends AppUpdater, which it would not do from a dot-sourced file.
+Set-StartupStep 'Reading the engine' 12
+$__parseErrors = $null
 try {
-  $__CoreSrc = ($__CoreText -replace '\r\n', "`n") -replace '(?m)^\|', ''
-} catch {
-  try { Add-Content -LiteralPath (Join-Path $PSScriptRoot 'AppUpdater.log') -Value "$(Get-Date -Format s) [FATAL] Reading the embedded engine threw: $($_.Exception.Message)" -ErrorAction Stop } catch {}
-  throw 'The embedded AppUpdater engine is damaged. Download a fresh copy.'
-}
+  $__engine = [System.Management.Automation.Language.Parser]::ParseInput(
+    (($__CoreText -replace '\r\n', "`n") -replace '(?m)^\|', ''), $PSCommandPath, [ref]$null, [ref]$__parseErrors).GetScriptBlock()
+} catch { $__parseErrors = @($_.Exception) }
+if ($__parseErrors) { Stop-Startup 'This copy of AppUpdater is damaged. Download a fresh copy.' ([string]$__parseErrors[0].Message) }
 
-# Written to a real file so the core script's $PSCommandPath resolves.
-$__CoreTempFile = Join-Path ([System.IO.Path]::GetTempPath()) ("AppUpdaterCore_{0}.generated.ps1" -f [guid]::NewGuid().ToString('N'))
-try {
-  [System.IO.File]::WriteAllText($__CoreTempFile, $__CoreSrc, [System.Text.Encoding]::UTF8)
-} catch {
-  try { Add-Content -LiteralPath (Join-Path $PSScriptRoot 'AppUpdater.log') -Value "$(Get-Date -Format s) [FATAL] Failed to write core temp file: $($_.Exception.Message)" -ErrorAction Stop } catch {}
-  throw 'AppUpdater could not prepare its engine in the temporary folder.'
+# SHA-256 of the files in the WebView2 package version downloaded below.
+$__wv2Hashes = @(
+  'A5878DEC68BA65280D0BB450B1029DAD9BB380B9F24CDAC4503EE6A919581E56'  # Core.dll
+  'BDF97EF62B93A0599973CE28AA300B74D0407C51C9F9067A97723366EA0C81D4'  # Wpf.dll
+  '9468470D6A4D11179EC179183D130465A380E0DEDFDBE1FC2AB404C86C45A85E'  # WebView2Loader.dll, x64
+  'CD2F07E47E98E52472BD744912EDC9E9E645B544F5E612E2F38F89B7ACB1E064'  # WebView2Loader.dll, x86
+)
+
+function Test-WebView2Binary([string]$Path) {
+  # These load into an elevated process: only the known files, or others Microsoft signed. The hash is checked first
+  # because it needs no certificate lookup.
+  if ((Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash -in $__wv2Hashes) { return $true }
+  $signature = Get-AuthenticodeSignature -LiteralPath $Path -ErrorAction Stop
+  return ($signature.Status -eq 'Valid' -and $signature.SignerCertificate.Subject -match 'O=Microsoft Corporation(?:,|$)')
 }
 
 function Ensure-WebView2Assemblies {
@@ -17820,10 +18009,13 @@ function Ensure-WebView2Assemblies {
     try {
       $coreVersion = [Reflection.AssemblyName]::GetAssemblyName($core).Version
       $wpfVersion = [Reflection.AssemblyName]::GetAssemblyName($wpf).Version
-      if ($coreVersion -eq $wpfVersion -and (Get-Item -LiteralPath $loader).Length -gt 0) { return $true }
+      if ($coreVersion -eq $wpfVersion -and -not @(@($core, $wpf, $loader) | Where-Object { -not (Test-WebView2Binary $_) }).Count) { return $true }
     } catch { Write-Warning 'The WebView2 cache is incomplete or damaged; fetching a fresh copy.' }
   }
 
+  Set-StartupStep 'Downloading Microsoft WebView2 (first launch only)' 24
+  # Windows PowerShell redraws its progress bar for every block it reads, which slows a download many times over.
+  $ProgressPreference = 'SilentlyContinue'
   try {
     New-Item -ItemType Directory -Path $Dir -Force -ErrorAction Stop | Out-Null
     $tmpZip = Join-Path ([System.IO.Path]::GetTempPath()) "webview2_$([guid]::NewGuid()).zip"
@@ -17843,12 +18035,8 @@ function Ensure-WebView2Assemblies {
     if ([Reflection.AssemblyName]::GetAssemblyName($sourceCore).Version -ne [Reflection.AssemblyName]::GetAssemblyName($sourceWpf).Version) { throw 'WebView2 assembly versions do not match.' }
     $arch = if ([IntPtr]::Size -eq 8) { 'win-x64' } else { 'win-x86' }
     $sourceLoader = Join-Path $tmpExtract "runtimes\$arch\native\WebView2Loader.dll"
-    # These load into an elevated process; accept only Microsoft-signed binaries.
     foreach ($binary in @($sourceCore, $sourceWpf, $sourceLoader)) {
-      $signature = Get-AuthenticodeSignature -LiteralPath $binary -ErrorAction Stop
-      if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation(?:,|$)') {
-        throw "The signature of $([IO.Path]::GetFileName($binary)) could not be verified."
-      }
+      if (-not (Test-WebView2Binary $binary)) { throw "The signature of $([IO.Path]::GetFileName($binary)) could not be verified." }
     }
     Copy-Item -LiteralPath $sourceCore -Destination $core -Force -ErrorAction Stop
     Copy-Item -LiteralPath $sourceWpf -Destination $wpf -Force -ErrorAction Stop
@@ -17865,6 +18053,7 @@ function Ensure-WebView2Assemblies {
   }
 }
 
+Set-StartupStep 'Checking WebView2' 22
 $__wv2Ready = Ensure-WebView2Assemblies -Dir $Wv2AssemblyDir -LoaderDestDir $PSScriptRoot
 
 function Test-WebView2RuntimeInstalled {
@@ -17883,6 +18072,7 @@ function Test-WebView2RuntimeInstalled {
 }
 
 function Install-WebView2Runtime {
+  $ProgressPreference = 'SilentlyContinue'
   try {
     $setupExe = Join-Path ([System.IO.Path]::GetTempPath()) "MicrosoftEdgeWebview2Setup_$([guid]::NewGuid()).exe"
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -17902,39 +18092,39 @@ function Install-WebView2Runtime {
 }
 
 if (-not (Test-WebView2RuntimeInstalled)) {
+  Set-StartupStep 'Installing Microsoft WebView2 (first launch only)' 34
   $__wv2RuntimeReady = Install-WebView2Runtime
   if (-not $__wv2RuntimeReady) { $__wv2Ready = $false }
 }
 
+Set-StartupStep 'Loading the engine' 46
+try { [void]$__nativeJob.EndInvoke($__nativeWait) }
+# Without these the console stays visible and tokens are kept with DPAPI instead of Credential Manager.
+catch { $__startup.Marks.Add("native types failed ($($_.Exception.Message))") }
+finally { $__nativeJob.Dispose() }
+
 if (-not $__wv2Ready) {
-  Add-Type -AssemblyName PresentationFramework
+  Close-Splash
   [System.Windows.MessageBox]::Show(
     "Could not fetch the WebView2 runtime files automatically (no internet, or the download was blocked).`n`n" +
     "Falling back to the classic AppUpdater interface for this run.",
     'AppUpdater', 'OK', 'Information'
   ) | Out-Null
-  try { & $__CoreTempFile }
-  finally { Remove-Item -LiteralPath $__CoreTempFile -ErrorAction SilentlyContinue }
+  & $__engine
   exit 0
 }
 
-$__wv2Core = Join-Path $Wv2AssemblyDir 'Microsoft.Web.WebView2.Core.dll'
-$__wv2Wpf  = Join-Path $Wv2AssemblyDir 'Microsoft.Web.WebView2.Wpf.dll'
-Add-Type -Path $__wv2Core
-Add-Type -Path $__wv2Wpf
+try {
+  Add-Type -Path (Join-Path $Wv2AssemblyDir 'Microsoft.Web.WebView2.Core.dll') -ErrorAction Stop
+  Add-Type -Path (Join-Path $Wv2AssemblyDir 'Microsoft.Web.WebView2.Wpf.dll') -ErrorAction Stop
+} catch { Stop-Startup 'The WebView2 files next to AppUpdater could not be loaded.' $_.Exception.Message }
 
 # WebView2Loader.dll is loaded from the script folder.
 $env:PATH = "$PSScriptRoot;$env:PATH"
 
-try {
-  . $__CoreTempFile -LoadFunctionsOnly
-} catch {
-  $__coreLoadErr = "Core -LoadFunctionsOnly dot-source threw: $($_.Exception.Message)`n$($_.ScriptStackTrace)"
-  try { Add-Content -LiteralPath (Join-Path $PSScriptRoot 'AppUpdater.log') -Value "$(Get-Date -Format s) [FATAL] $__coreLoadErr" -ErrorAction Stop } catch {}
-  throw $__coreLoadErr
-} finally {
-  Remove-Item -LiteralPath $__CoreTempFile -ErrorAction SilentlyContinue
-}
+try { . $__engine -LoadFunctionsOnly }
+catch { Stop-Startup 'The AppUpdater engine could not be loaded.' "$($_.Exception.Message)`n$($_.ScriptStackTrace)" }
+Set-StartupStep 'Preparing the window' 62
 
 $ManifestPath = Join-Path $env:ProgramData 'AppUpdater\appVersions.xml'
 
@@ -18062,8 +18252,9 @@ function Get-LicencePayload {
   $terms = Get-LicenceTerms
   $key = [string]$Config.LicenceKey
   $lic = if ($key) { Read-LicenceKey $key } else { @{} }
+  $apps = @((Get-AppMemory).Keys | ForEach-Object { [string]$_ })
   @{ state = Get-LicenceState $key; customer = [string]$lic.customer; seats = [int]$lic.seats; expires = [string]$lic.expires; id = [string]$lic.id
-     freeApps = $terms.FreeApps; usedApps = (Get-AppMemory).Count; salesEmail = $terms.SalesEmail }
+     freeApps = $terms.FreeApps; usedApps = $apps.Count; appIds = $apps; salesEmail = $terms.SalesEmail }
 }
 
 function Get-AppMemory {
@@ -18412,7 +18603,8 @@ $window.MinHeight       = 640
 $window.WindowStyle     = 'None'
 $window.ResizeMode      = 'CanResize'
 $window.AllowsTransparency = $false
-$window.Background      = [System.Windows.Media.Brushes]::Black
+# The page's own background, so the window does not flash another colour before the page is drawn.
+$window.Background      = [System.Windows.Media.BrushConverter]::new().ConvertFromString('#0D0E10')
 $window.WindowStartupLocation = 'CenterScreen'
 
 # GlassFrameThickness=0 removes a white strip WPF draws on borderless windows.
@@ -18421,14 +18613,6 @@ $chrome.CaptionHeight = 0
 $chrome.GlassFrameThickness = New-Object System.Windows.Thickness(0)
 $chrome.ResizeBorderThickness = New-Object System.Windows.Thickness(5)
 [System.Windows.Shell.WindowChrome]::SetWindowChrome($window, $chrome)
-
-Add-Type -Name Win32Drag -Namespace AppUpdater -MemberDefinition @'
-[DllImport("user32.dll")] public static extern bool ReleaseCapture();
-[DllImport("user32.dll")] public static extern int SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
-[StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
-[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
-[DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hWnd, int attr, out RECT rect, int size);
-'@
 
 $wv = New-Object Microsoft.Web.WebView2.Wpf.WebView2
 $window.Content = $wv
@@ -18454,13 +18638,46 @@ $window.Add_StateChanged({ Update-PageInset })
 $window.Add_SourceInitialized({ $window.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Loaded, [action]{ Update-PageInset }) | Out-Null })
 $window.Add_DpiChanged({ Update-PageInset })
 
+function Send-InstallerInspection([string]$Path) {
+  try {
+    $d = Invoke-InstallerInspector -InstallerPath $Path
+    # Tags stay a word or two; the explanation opens when the tag is clicked.
+    $names = @{ InnoSetup = 'Inno Setup'; WiXBurn = 'WiX Burn'; '7ZipSFX' = '7-Zip SFX'; AdvancedInstaller = 'Advanced Installer'; SetupFactory = 'Setup Factory' }
+    $chips = @()
+    if ($d.InstallerType -eq 'Unknown') { $chips += @{ label = 'Unknown installer'; tone = 'w'; detail = 'AppUpdater does not recognise this installer, so it cannot guess a silent switch. Enter one below (check the vendor documentation or run the installer with /?).' } }
+    elseif ($d.InstallerType) { $chips += @{ label = $(if ($names[$d.InstallerType]) { $names[$d.InstallerType] } else { $d.InstallerType }); tone = 'g'; detail = $(if ($d.SilentArgs) { "Installer family detected from the file. Its silent switch is filled in below: $($d.SilentArgs)" } else { 'Package type detected from the file. It installs without a silent switch.' }) } }
+    if ($d.InstallerType -eq 'InstallShield') { $chips += @{ label = 'Needs setup.iss'; tone = 'w'; detail = 'InstallScript setups only run silently with a recorded response file. Record one with setup.exe /r, put it next to the installer, turn on "Bundle the whole folder" and use /s /f1"{pkg}\setup.iss".' } }
+    if ($d.InstallerType -eq 'Squirrel') { $chips += @{ label = 'Per-user'; tone = 'w'; detail = 'This installer only installs for the signed-in user. Deploy it in Intune with install behaviour User; as SYSTEM it only reaches the SYSTEM profile.' } }
+    if ($d.InstallerType -eq 'Zip') { $chips += $(if ($d.EntryExe) { @{ label = 'Portable app'; tone = 'g'; detail = "The zip is unpacked to Program Files with a Start menu shortcut to $($d.EntryExe), and registered in Add/Remove Programs so detection and uninstall work." } } else { @{ label = 'No program found'; tone = 'w'; detail = 'The zip holds no executable that looks like the main program, so it cannot be packaged.' } }) }
+    if ($d.InstallerType -eq 'MSIX') { $chips += @{ label = 'All users'; detail = 'MSIX packages are provisioned for every user; existing users get the app at their next sign-in.' } }
+    if ($d.InstallerType -eq '7ZipSFX') { $chips += @{ label = 'Check switch'; tone = 'w'; detail = 'This is a self-extracting archive: the silent switch goes to the installer inside it. Confirm it with a local test before deploying.' } }
+    $detected = @{
+      summary = (@($d.Version, $d.Publisher) | Where-Object { $_ }) -join ' - '
+      appId = $d.AppID; displayName = $d.DisplayName; registryName = $d.RegistryName
+      version = $d.Version; silentArgs = $d.SilentArgs; installerType = $d.InstallerType; entryExe = $d.EntryExe
+      processesToKill = $d.ProcessesToKill; chips = $chips
+      publisher = $d.Publisher; upgradeCode = $d.UpgradeCode
+    }
+    $known = Find-KnownApp -UpgradeCode $d.UpgradeCode -Name $d.DisplayName -Publisher $d.Publisher
+    if ($known) { $detected.known = $known }
+    Send-ToPage $wv 'browse-installer-result' @{ ok = $true; path = $Path; detected = $detected }
+    Start-WingetLookupJob -Wv $wv -InstallerPath $Path -Inspection $d -UseWinget (-not $config.DisableReleaseCheck)
+  } catch {
+    Send-ToPage $wv 'browse-installer-result' @{ ok = $false }
+    Send-ToPage $wv 'error' @{ message = "The installer could not be read: $($_.Exception.Message)" }
+  }
+}
+
 $window.Add_Loaded({
 try {
+  Set-StartupStep 'Starting the interface' 70
+  # Stays above the window until the page has something to show.
+  $__splash.OnTop = $true
   function Wait-UiTask($Task) {
     $frame = New-Object System.Windows.Threading.DispatcherFrame
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $waitTimer = New-Object System.Windows.Threading.DispatcherTimer
-    $waitTimer.Interval = [TimeSpan]::FromMilliseconds(50)
+    $waitTimer.Interval = [TimeSpan]::FromMilliseconds(15)
     $waitTimer.Add_Tick({ if ($Task.IsCompleted -or $clock.Elapsed.TotalSeconds -ge 60) { $frame.Continue = $false } }.GetNewClosure())
     try {
       $waitTimer.Start()
@@ -18506,28 +18723,9 @@ try {
                 if ($ofd.ShowDialog($window)) { $pickedPath = $ofd.FileName }
               }
               if ($pickedPath) {
-                $d = Invoke-InstallerInspector -InstallerPath $pickedPath
-                # Tags stay a word or two; the explanation opens when the tag is clicked.
-                $names = @{ InnoSetup = 'Inno Setup'; WiXBurn = 'WiX Burn'; '7ZipSFX' = '7-Zip SFX'; AdvancedInstaller = 'Advanced Installer'; SetupFactory = 'Setup Factory' }
-                $chips = @()
-                if ($d.InstallerType -eq 'Unknown') { $chips += @{ label = 'Unknown installer'; tone = 'w'; detail = 'AppUpdater does not recognise this installer, so it cannot guess a silent switch. Enter one below (check the vendor documentation or run the installer with /?).' } }
-                elseif ($d.InstallerType) { $chips += @{ label = $(if ($names[$d.InstallerType]) { $names[$d.InstallerType] } else { $d.InstallerType }); tone = 'g'; detail = $(if ($d.SilentArgs) { "Installer family detected from the file. Its silent switch is filled in below: $($d.SilentArgs)" } else { 'Package type detected from the file. It installs without a silent switch.' }) } }
-                if ($d.InstallerType -eq 'InstallShield') { $chips += @{ label = 'Needs setup.iss'; tone = 'w'; detail = 'InstallScript setups only run silently with a recorded response file. Record one with setup.exe /r, put it next to the installer, turn on "Bundle the whole folder" and use /s /f1"{pkg}\setup.iss".' } }
-                if ($d.InstallerType -eq 'Squirrel') { $chips += @{ label = 'Per-user'; tone = 'w'; detail = 'This installer only installs for the signed-in user. Deploy it in Intune with install behaviour User; as SYSTEM it only reaches the SYSTEM profile.' } }
-                if ($d.InstallerType -eq 'Zip') { $chips += $(if ($d.EntryExe) { @{ label = 'Portable app'; tone = 'g'; detail = "The zip is unpacked to Program Files with a Start menu shortcut to $($d.EntryExe), and registered in Add/Remove Programs so detection and uninstall work." } } else { @{ label = 'No program found'; tone = 'w'; detail = 'The zip holds no executable that looks like the main program, so it cannot be packaged.' } }) }
-                if ($d.InstallerType -eq 'MSIX') { $chips += @{ label = 'All users'; detail = 'MSIX packages are provisioned for every user; existing users get the app at their next sign-in.' } }
-                if ($d.InstallerType -eq '7ZipSFX') { $chips += @{ label = 'Check switch'; tone = 'w'; detail = 'This is a self-extracting archive: the silent switch goes to the installer inside it. Confirm it with a local test before deploying.' } }
-                $detected = @{
-                  summary = (@($d.Version, $d.Publisher) | Where-Object { $_ }) -join ' - '
-                  appId = $d.AppID; displayName = $d.DisplayName; registryName = $d.RegistryName
-                  version = $d.Version; silentArgs = $d.SilentArgs; installerType = $d.InstallerType; entryExe = $d.EntryExe
-                  processesToKill = $d.ProcessesToKill; chips = $chips
-                  publisher = $d.Publisher; upgradeCode = $d.UpgradeCode
-                }
-                $known = Find-KnownApp -UpgradeCode $d.UpgradeCode -Name $d.DisplayName -Publisher $d.Publisher
-                if ($known) { $detected.known = $known }
-                Send-ToPage $wv 'browse-installer-result' @{ ok = $true; path = $pickedPath; detected = $detected }
-                Start-WingetLookupJob -Wv $wv -InstallerPath $pickedPath -Inspection $d -UseWinget (-not $config.DisableReleaseCheck)
+                # Reading a large installer takes seconds; the page says so before the read starts.
+                Send-ToPage $wv 'installer-reading' @{ name = [IO.Path]::GetFileName($pickedPath) }
+                $window.Dispatcher.BeginInvoke([System.Windows.Threading.DispatcherPriority]::Background, [action]{ Send-InstallerInspection $pickedPath }.GetNewClosure()) | Out-Null
               } else {
                 Send-ToPage $wv 'browse-installer-result' @{ ok = $false }
               }
@@ -18550,8 +18748,17 @@ try {
             }
             'build-package' {
               $_block = Get-BuildLicenceBlock -Store (Get-AppMemory) -AppId ([string]$msg.payload.AppID) -Kind ([string]$msg.payload.PackageKind) -State (Get-LicenceState ([string]$config.LicenceKey))
-              if ($_block) { throw $_block }
+              if ($_block) { Send-ToPage $wv 'licence-block' @{ message = $_block }; Send-ToPage $wv 'licence-data' (Get-LicencePayload -Config $config); break }
               Start-PackageBuildJob -Wv $wv -Config $config -FormData (ConvertTo-HashtableShallow $msg.payload)
+            }
+            'page-ready' {
+              # Sent after the page's first requests, so by now they have all been answered.
+              if (-not $__startup.Opened) {
+                $__startup.Opened = $true
+                $__splash.Close = $true
+                [void]$window.Activate()
+                Write-AppLog ('Opened in {0:0.0}s: {1}' -f ((Get-Date) - $__startup.Began).TotalSeconds, ($__startup.Marks -join ', ')) INFO
+              }
             }
             'get-licence' {
               Send-ToPage $wv 'licence-data' (Get-LicencePayload -Config $config)
@@ -19405,8 +19612,12 @@ $_result.ok = $true
           Send-ToPage $wv 'error' @{ message = $_.Exception.Message }
         }
       }.GetNewClosure())
+  Set-StartupStep 'Loading your apps' 86
+  # A page that never reports in must not stay covered.
+  $__splash.CloseAt = [DateTime]::UtcNow.AddSeconds(20)
   $wv.CoreWebView2.NavigateToString($__UiHtml)
 } catch {
+  Close-Splash
   $__err = $_.Exception
   $__detail = if ($__err.InnerException) { "$($__err.Message)`n`nInner: $($__err.InnerException.Message)" } else { $__err.ToString() }
   [System.Windows.MessageBox]::Show(

@@ -12,7 +12,6 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$logFile = Join-Path (Split-Path $HostPath) 'AppUpdater.log'
 $script:fails = @()
 
 function Assert($cond, $msg) {
@@ -122,8 +121,7 @@ if ($InstallerPath -and (Test-Path -LiteralPath $InstallerPath -PathType Leaf)) 
 # The engine keeps the winget catalogue at a fixed path, outside the test ProgramData.
 $wingetIndex = 'C:\ProgramData\AppUpdater\winget\index.db'
 
-$logStartLen = 0
-if (Test-Path $logFile) { $logStartLen = (Get-Item $logFile).Length }
+$logFile = Join-Path $env:ProgramData 'AppUpdater/AppUpdater.log'
 
 $env:APPUPDATER_DEBUG_PORT = "$Port"
 $redirect = @{}
@@ -435,6 +433,12 @@ window.__errors = [];
     Invoke-Click '[data-set-seg=pc]'
     Wait-Js "document.getElementById('licence-status').textContent.indexOf('Licensed to Click Test Ltd, 1 seat, until') === 0"
     Assert ((Eval-Js "document.getElementById('licence-enter').hidden && !document.getElementById('btn-licence-remove').hidden && document.getElementById('btn-licence-buy').hidden") -eq $true) 'Licence card shows the signed licence and offers to remove the key'
+    Assert ((Get-Text '#edition') -match '^Licence ends in (29|30) days$') 'The title bar says when the licence is about to end'
+    Eval-Js "renderLicence({ state: 'none', customer: '', seats: 0, expires: '', id: '', freeApps: 3, usedApps: 3, appIds: ['one', 'two', 'three'], salesEmail: 'sales@example.com' })" | Out-Null
+    Assert ((Get-Text '#edition') -like 'Free *3 of 3 apps') 'The title bar shows the free edition and how much of it is used'
+    Assert ((Eval-Js "licenceStops('four') && !licenceStops('TWO')") -eq $true) 'The free edition stops a fourth app and still allows a rebuild'
+    Eval-Js "send('get-licence', {})" | Out-Null
+    Wait-Js "document.getElementById('edition').textContent.indexOf('Licence ends') === 0"
     Invoke-Click '#btn-export-recovery'
     Wait-Js "!!document.getElementById('ui-f-pass')"
     Write-Field '#ui-f-pass' 'abcdefgh'; Write-Field '#ui-f-again' 'abcdefgx'
@@ -865,14 +869,19 @@ window.__errors = [];
   if ($licHostCopy) { Remove-Item -LiteralPath $licHostCopy -Force -ErrorAction SilentlyContinue }
 }
 
+Assert (Test-Path $logFile) 'AppUpdater kept a log of this run'
 if (Test-Path $logFile) {
+  # Where the workflow looks for it.
+  if ($env:GITHUB_ACTIONS) { Copy-Item -LiteralPath $logFile -Destination (Join-Path $PSScriptRoot 'AppUpdater.log') }
   $newText = ''
   $fs = [System.IO.File]::Open($logFile, 'Open', 'Read', 'ReadWrite')
   try {
-    $fs.Seek($logStartLen, 'Begin') | Out-Null
     $sr = New-Object System.IO.StreamReader($fs)
     $newText = $sr.ReadToEnd()
   } finally { $fs.Dispose() }
+  $opened = [regex]::Match($newText, 'Opened in [^\r\n]*').Value
+  Assert ($opened -and $opened -notmatch 'failed') "The window reported that it opened: $opened"
+  if ($env:GITHUB_ACTIONS) { Write-Host "::notice title=Startup::$opened" }
   Assert ($newText -notmatch '\[FATAL\]|\[ERROR\]') "AppUpdater.log has no new FATAL/ERROR entries from this run"
   if ($newText -match '\[FATAL\]|\[ERROR\]') { Write-Host ($newText -split "`n" | Where-Object { $_ -match '\[FATAL\]|\[ERROR\]' } | Out-String) }
 }

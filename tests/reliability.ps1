@@ -37,6 +37,40 @@ $ansiRisk = @(Get-ChildItem -Path (Join-Path $PSScriptRoot '..'), $PSScriptRoot 
   -not ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) -and @($bytes | Where-Object { $_ -gt 0x7F }).Count
 } | ForEach-Object { $_.Name })
 Assert (-not $ansiRisk.Count) "Scripts with non-ASCII characters carry a UTF-8 BOM: $($ansiRisk -join ', ')"
+# Startup cost and safety, read from the source because a window cannot open here.
+$hostAst = [Management.Automation.Language.Parser]::ParseInput($hostSource, [ref]$null, [ref]$null)
+$coreAst = [Management.Automation.Language.Parser]::ParseInput($coreSource, [ref]$null, [ref]$null)
+$topLevel = { param($n) while ($n) { if ($n -is [Management.Automation.Language.FunctionDefinitionAst]) { return $false }; $n = $n.Parent }; $true }
+$compiles = @(foreach ($tree in $hostAst, $coreAst) {
+  $tree.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Add-Type' -and $n.Extent.Text -match '-(TypeDefinition|MemberDefinition)' -and (& $topLevel $n) }, $true)
+})
+Assert (-not $compiles.Count) 'Nothing on the main startup path compiles C#'
+$nativeSource = [regex]::Match($hostSource, '(?ms)^\$__nativeSource = @''\r?\n(.*?)\r?\n^''@').Groups[1].Value
+Add-Type -TypeDefinition $nativeSource
+Assert (('Native.Win32' -as [type]) -and ('WinCredManager' -as [type]) -and ('AppUpdater.Win32Drag' -as [type])) 'The one compile provides every native type'
+Assert ($hostSource -notmatch 'generated\.ps1') 'The engine runs from memory, not from a file in the temp folder'
+Assert ([regex]::Matches($hostSource, "(?s)'-NoProfile',\s*'-Sta'").Count -eq 2) 'Both elevation relaunches skip the PowerShell profile'
+$enginePath = Join-Path ([IO.Path]::GetTempPath()) 'AppUpdater.ps1'
+$inMemory = [Management.Automation.Language.Parser]::ParseInput('param([switch]$LoadFunctionsOnly) function Get-Probe { $PSCommandPath }; if ($LoadFunctionsOnly) { return }; throw', $enginePath, [ref]$null, [ref]$null).GetScriptBlock()
+. $inMemory -LoadFunctionsOnly
+Assert ((Get-Probe) -eq $enginePath) 'An engine loaded from memory keeps its functions and the path of its file'
+$wv2Dir = Join-Path ([IO.Path]::GetTempPath()) "appupdater-wv2-$([guid]::NewGuid())"
+[void](New-Item -ItemType Directory -Path $wv2Dir)
+$wv2File = Join-Path $wv2Dir 'Core.dll'
+[IO.File]::WriteAllText($wv2File, 'known')
+& {
+  $__wv2Hashes = @((Get-FileHash -LiteralPath $wv2File -Algorithm SHA256).Hash)
+  function Get-AuthenticodeSignature { [pscustomobject]@{ Status = $script:wv2Status; SignerCertificate = [pscustomobject]@{ Subject = $script:wv2Subject } } }
+  $script:wv2Status = 'NotSigned'; $script:wv2Subject = ''
+  Assert (Test-WebView2Binary $wv2File) 'A WebView2 file with a known hash is accepted'
+  [IO.File]::WriteAllText($wv2File, 'replaced')
+  Assert (-not (Test-WebView2Binary $wv2File)) 'A replaced WebView2 file is refused'
+  $script:wv2Status = 'Valid'; $script:wv2Subject = 'CN=Example, O=Example Ltd, C=GB'
+  Assert (-not (Test-WebView2Binary $wv2File)) 'A WebView2 file signed by another company is refused'
+  $script:wv2Subject = 'CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond'
+  Assert (Test-WebView2Binary $wv2File) 'Another WebView2 build signed by Microsoft is accepted'
+}
+Remove-Item -LiteralPath $wv2Dir -Recurse -Force
 $realInstalls = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'real-installs.ps1'), [ref]$null, [ref]$null)
 $accepted = @($realInstalls.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Scenario' } | ForEach-Object { $_.Attributes } |
   Where-Object { $_.TypeName.Name -eq 'ValidateSet' } | ForEach-Object { $_.PositionalArguments.Value })
@@ -433,7 +467,9 @@ try {
   $online = @{ OfflineMode = $false; WorkerURL = 'https://worker.invalid'; ManifestToken = ''; OrgName = 'Test' }
   $onlineBuild = Invoke-HeadlessPackageBuild -Config $online -FormData $awkward -Profile @{}
   $deployText = Get-Content (Join-Path $onlineBuild.OutputDir 'Deploy-Example.ps1') -Raw
-  $agent = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([regex]::Match($deployText, "FromBase64String\('([^']+)'\)").Groups[1].Value))
+  Assert ($deployText -match '(?m)^\|\$ExpectedPublisher = ' -and $deployText -notmatch '[A-Za-z0-9+/]{400}') 'The deploy script carries the endpoint script as readable text'
+  $agentText = [regex]::Match($deployText, "(?s)\`$combinedContent = (@'\r?\n.*?\r?\n'@ -replace '[^']+', '')").Groups[1].Value
+  $agent = & ([scriptblock]::Create($agentText))
   Assert ($script:packagedErrors.Count -eq 0) "Packaged scripts parse with quotes and dollar signs in form values: $($script:packagedErrors -join '; ')"
   Assert ($agent.Contains("`$ExpectedPublisher = 'O''Brien Ltd'") -and $agent.Contains('O''Brien `$(x) `"q`"\app.exe')) 'Form values are escaped in the endpoint script'
   Assert ($agent -match 'ToUnixTimeSeconds' -and $agent -notmatch '\[double\]::Parse') 'Endpoint telemetry timestamps are UTC'
@@ -922,6 +958,7 @@ function Start-Process {
     function Get-AppMemory { @{ a = @{} } }
     $payload = Get-LicencePayload -Config $cfg
     Assert ($payload.customer -eq 'Contoso Ltd' -and $payload.usedApps -eq 1 -and $payload.salesEmail -eq 'sales@example.com') 'Licence card data names the customer and the apps used'
+    Assert (($payload.appIds -join ',') -eq 'a') 'Licence data lists the packaged apps, so the page can tell a rebuild from a new app'
     $store = @{ a = @{}; b = @{}; c = @{} }
     Assert (-not (Get-BuildLicenceBlock -Store @{ a = @{}; b = @{} } -AppId 'c' -State 'none')) 'Free edition builds a third app'
     Assert (-not (Get-BuildLicenceBlock -Store $store -AppId 'b' -State 'none')) 'Free edition rebuilds a remembered app'

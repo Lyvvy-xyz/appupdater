@@ -834,7 +834,7 @@ AppUpdater was designed for environments where endpoint security matters. Every 
 | **Login rate limiting** | 15 attempts per IP per 15 minutes, then refused until the window passes. Manifest uploads with the bearer token don't count |
 | **TOTP** | RFC 6238 time-based OTP, secret stored in Cloudflare KV as `totp_secret` |
 | **Event telemetry secret** | 32-byte random base64, per-app, auto-rotates on every Worker re-deploy |
-| **Binary integrity** | Microsoft Authenticode signature verified before any downloaded `.exe` is executed |
+| **Binary integrity** | Downloaded installers have their Authenticode signature checked before they run. With an expected publisher set, only that publisher's signature is accepted; without one, an unsigned installer runs with a warning in the log |
 | **Config file** | `.appupdater-config` locked to SYSTEM + Administrators via `icacls` — no standard user read access |
 | **Script Block Logging** | Enabled at runtime on target devices — all PowerShell logged to Event ID 4104 |
 | **Generated scripts** | NTFS ACL–enforced via `icacls` and `takeown` — no Authenticode signing |

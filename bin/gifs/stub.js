@@ -83,6 +83,7 @@ window.__epm = { cfg: null, last: null,
       ['deployed', 'Visual Studio Code', 'VSCode', 'runtime', '', 8 * D], ['built', 'Visual Studio Code', 'VSCode', 'runtime', '', 9 * D], ['deployed', 'Mozilla Firefox', 'Firefox', 'runtime', '', 11 * D]
     ].map(e => ({ event: e[0], name: e[1], id: e[2], target: e[3], profile: e[4], at: today.getTime() - e[5] })) }),
     'get-profiles': () => emit('profiles-data', { profiles: [{ Name: 'Contoso', OrgName: 'Contoso IT', LogoImagePath: '', BannerImagePath: '' }, { Name: 'Fabrikam', OrgName: 'Fabrikam Ltd', DefaultTarget: 'psadt' }, { Name: 'Northwind', OrgName: '' }], lastUsed: 'Contoso' }),
+    'get-licence': () => emit('licence-data', { state: 'none', customer: '', seats: 0, expires: '', id: '', freeApps: 3, usedApps: 2, appIds: ['a', 'b'], salesEmail: 'sales@example.com' }),
     'get-driver-library': () => emit('driver-library-data', { drivers: [] }),
     'browse-installer': () => {
       picks++;
