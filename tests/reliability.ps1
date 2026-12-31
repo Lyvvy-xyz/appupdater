@@ -430,6 +430,23 @@ try {
   Assert ($installText -match '/S') 'Detected installer arguments reach generated install script'
   Assert ($installText.Contains('$proc.WaitForExit()') -and $installText -notmatch 'Wait = \$true') 'Install waits for the installer, not for programs it launches'
   Assert ($result.OutputDir -notmatch '\.building-') 'Only completed outputs are published'
+  & {
+    $IntuneWinUtilPath = Join-Path $root 'downloaded-packager.exe'
+    $packagerArgs = "-c `"$($result.OutputDir)`" -s `"install.ps1`" -o `"$root`" -q"
+    $script:downloads = 0; $script:failures = 2
+    function Start-Sleep { param($Seconds) }
+    function Invoke-WebRequest { param($Uri, $OutFile, [switch]$UseBasicParsing, $TimeoutSec)
+      $script:downloads++
+      if ($script:downloads -le $script:failures) { throw '(503) Server Unavailable.' }
+      [IO.File]::WriteAllText($OutFile, 'fixture')
+    }
+    Invoke-VerifiedPackager -Arguments $packagerArgs | Out-Null
+    Assert ($script:downloads -eq 3 -and (Test-Path -LiteralPath $IntuneWinUtilPath)) 'The packaging tool download survives two failed attempts'
+    Remove-Item -LiteralPath $IntuneWinUtilPath
+    $script:downloads = 0; $script:failures = 99
+    Assert-Throws { Invoke-VerifiedPackager -Arguments $packagerArgs } 'A packaging tool that cannot be downloaded stops the build'
+    Assert ($script:downloads -eq 3 -and -not @(Get-ChildItem $root -Filter 'downloaded-packager*').Count) 'The download gives up after three attempts and leaves nothing behind'
+  }
   $ManifestPath = $XmlFile
   Write-AtomicText -Path $DeployStatusFile -Text '{}'
   Set-DeployStatus -AppID Example -AppName 'Simple Example' -Target intunewin -OutputDir $result.OutputDir
@@ -691,6 +708,13 @@ try {
   $winget = @{ Id = 'Vendor.Tool'; Version = '2.1'; Match = 'name'; VersionMatch = $true; Latest = '2.3'; Files = @(@{ File = 'tool-2.1.exe'; Sha256 = 'GOOD' }) }
   $pf = @(Get-PreflightFindings -FormData @{ Version = '2.1'; InstallerPath = (Join-Path $root 'tool-2.1.exe'); Winget = $winget } -Installer @{ sha256 = 'BAD'; status = 'Valid'; signer = 'CN=V' })
   Assert ((& $codes $pf) -eq 'red:winget-hash,amber:newer-available') "A file whose hash differs from winget's listing for that version is blocked: $(& $codes $pf)"
+  $realInstalls = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'real-installs.ps1'), [ref]$null, [ref]$null)
+  . ([scriptblock]::Create($realInstalls.Find({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Get-BlockingFindings' }, $true).Extent.Text))
+  $zoom = @{ Id = 'Zoom.Zoom' }; $zoomSigned = @{ status = 'Valid'; signer = 'CN="Zoom Communications, Inc.", O="Zoom Communications, Inc."' }
+  Assert (@(Get-BlockingFindings $pf $zoomSigned $zoom).Count -eq 0) 'Real installs accept a hash mismatch on a file its own vendor signed'
+  Assert (@(Get-BlockingFindings $pf @{ status = 'Valid'; signer = 'CN=Someone Else' } $zoom).Count -eq 1) 'Real installs fail a hash mismatch signed by another publisher'
+  Assert (@(Get-BlockingFindings $pf @{ status = 'NotSigned' } $zoom).Count -eq 1) 'Real installs fail a hash mismatch on an unsigned file'
+  Assert (@(Get-BlockingFindings @(@{ level = 'red'; code = 'signer-changed' }) $zoomSigned $zoom).Count -eq 1) 'Real installs fail any other blocking finding'
   $pf = @(Get-PreflightFindings -FormData @{ Version = '2.1'; InstallerPath = (Join-Path $root 'renamed.exe'); Winget = $winget } -Installer @{ sha256 = 'BAD'; status = 'Valid'; signer = 'CN=V' })
   Assert ((& $codes $pf) -eq 'amber:newer-available') 'A differently named file is not compared with the listing'
   $pf = @(Get-PreflightFindings -FormData @{ Version = '2.0' } -History @(@{ version = '2.0'; deployOutcome = 'failed' }) -Installer @{ status = 'NotSigned' })

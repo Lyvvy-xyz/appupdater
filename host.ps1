@@ -13248,7 +13248,14 @@ $__CoreText = @'
 |    $partial = "$IntuneWinUtilPath.$([guid]::NewGuid().ToString('N')).partial.exe"
 |    try {
 |      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-|      Invoke-WebRequest -Uri $IntuneWinUtilURL -OutFile $partial -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop
+|      for ($try = 1; ; $try++) {
+|        try { Invoke-WebRequest -Uri $IntuneWinUtilURL -OutFile $partial -UseBasicParsing -TimeoutSec 120 -ErrorAction Stop; break }
+|        catch {
+|          if ($try -ge 3) { throw }
+|          Write-AppLog "IntuneWinAppUtil download attempt $try failed, trying again: $($_.Exception.Message)" WARN
+|          Start-Sleep -Seconds (5 * $try)
+|        }
+|      }
 |      Test-DownloadAuthenticode -FilePath $partial -ExpectedPublisher 'Microsoft Corporation'
 |      Move-Item -LiteralPath $partial -Destination $IntuneWinUtilPath -Force -ErrorAction Stop
 |    } finally { if (Test-Path -LiteralPath $partial) { Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue } }

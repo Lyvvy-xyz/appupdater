@@ -64,6 +64,15 @@ $exitCode = 1
 $worker = (Get-Item Function:\Start-LocalTestJob).ScriptBlock.Ast.Find({ param($node)
   $node -is [Management.Automation.Language.InvokeMemberExpressionAst] -and $node.Member.Value -eq 'AddScript' }, $true).Arguments[0].ScriptBlock.Extent.Text
 
+# "Latest" links and winget's listing can be out of step for one version. That is no false alarm in the app, which still
+# blocks the build, so a hash mismatch alone does not fail the job when the vendor named in the winget id signed the file.
+function Get-BlockingFindings([object[]]$Findings, [hashtable]$Fingerprint, $Winget) {
+  $plain = { param($Text) ([string]$Text -replace '[^A-Za-z0-9]', '').ToLowerInvariant() }
+  $vendor = & $plain ([string]$Winget.Id -split '\.')[0]
+  $byVendor = $Fingerprint.status -eq 'Valid' -and $vendor -and (& $plain (Get-SignerName $Fingerprint.signer)).StartsWith($vendor)
+  @($Findings | Where-Object { $_.level -eq 'red' -and -not ($byVendor -and $_.code -eq 'winget-hash') })
+}
+
 function Get-Installer([string]$From, [string]$Label) {
   $download = Join-Path $root "$Label.download"
   # Vendor mirrors fail now and then (502s, refused connections) and old versions get removed; neither is a packaging
@@ -110,7 +119,9 @@ function Get-Installer([string]$From, [string]$Label) {
   # 7-Zip has a CISA entry (CVE-2025-0411), so its job also proves the awareness check matches real data.
   if ($Label -eq '7zip' -and $kevPath -and -not @($findings | Where-Object code -eq 'known-exploited').Count) { throw 'The CISA check found no entry for 7-Zip.' }
   Write-Host "[$Label] signature $($fingerprint.status) $(Get-SignerName $fingerprint.signer); pre-deploy findings: $(if ($findings.Count) { @($findings | ForEach-Object { "$($_.level) $($_.code)" }) -join ', ' } else { 'none' })"
-  if (@($findings | Where-Object level -eq 'red').Count) { throw "Pre-deploy checks blocked a genuine installer: $(@($findings.message) -join ' ')" }
+  $blocking = @(Get-BlockingFindings $findings $fingerprint $winget)
+  if ($blocking.Count) { throw "Pre-deploy checks blocked a genuine installer: $(@($blocking.message) -join ' ')" }
+  $findings | Where-Object level -eq 'red' | ForEach-Object { Write-Host "WARNING: $($_.message)"; $summary.Detail += "$($_.message) " }
   $app = @{
     Path = $path; Inspection = $inspection; AppId = ($Label -replace '[^A-Za-z0-9._-]', '')
     Silent = $(if ($winget -and $winget.SilentArgs) { $winget.SilentArgs } else { $inspection.SilentArgs })
