@@ -128,16 +128,48 @@ $redirect = @{}
 if ($env:GITHUB_ACTIONS) {
   $redirect = @{ RedirectStandardOutput = "$env:RUNNER_TEMP\host.out.txt"; RedirectStandardError = "$env:RUNNER_TEMP\host.err.txt" }
 }
-$proc = Start-Process -FilePath 'powershell.exe' `
-  -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$HostPath`"") `
-  -PassThru @redirect
+Add-Type -AssemblyName System.Drawing
+Add-Type -Namespace ClickTest -Name Screen -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string className, string title);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect area);
+public struct Rect { public int Left, Top, Right, Bottom; }
+'@
+$script:openingShots = 0
+function Save-OpeningShot {
+  # The progress window is WPF, which CDP cannot see, so it is copied from the screen.
+  $window = [ClickTest.Screen]::FindWindow($null, 'AppUpdater is opening')
+  if ($window -eq [IntPtr]::Zero) { return }
+  $area = New-Object ClickTest.Screen+Rect
+  if (-not [ClickTest.Screen]::GetWindowRect($window, [ref]$area) -or $area.Right -le $area.Left) { return }
+  $image = New-Object Drawing.Bitmap ($area.Right - $area.Left), ($area.Bottom - $area.Top)
+  $canvas = [Drawing.Graphics]::FromImage($image)
+  try {
+    $canvas.CopyFromScreen($area.Left, $area.Top, 0, 0, $image.Size)
+    $script:openingShots++
+    $image.Save((Join-Path $shotDir ('opening-{0:D2}.jpg' -f $script:openingShots)), [Drawing.Imaging.ImageFormat]::Jpeg)
+  } catch { Write-Host "Opening screenshot failed: $($_.Exception.Message)" -ForegroundColor Yellow }
+  finally { $canvas.Dispose(); $image.Dispose() }
+}
+function Get-OpenedLine {
+  if (-not (Test-Path $logFile)) { return }
+  $fs = [IO.File]::Open($logFile, 'Open', 'Read', 'ReadWrite')
+  try { [regex]::Matches((New-Object IO.StreamReader($fs)).ReadToEnd(), 'Opened in [^\r\n]*').Value } finally { $fs.Dispose() }
+}
+function Start-App {
+  Start-Process -FilePath 'powershell.exe' -PassThru @redirect `
+    -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$HostPath`"")
+}
+
+$proc = Start-App
   $target = $null
   for ($i = 0; $i -lt 120; $i++) {
     if ($proc.HasExited) { throw "AppUpdater exited before becoming ready (exit $($proc.ExitCode))." }
     Start-Sleep -Milliseconds 500
+    Save-OpeningShot
     try {
       $list = Invoke-RestMethod "http://127.0.0.1:$Port/json/list" -TimeoutSec 2
-      $target = $list | Where-Object { $_.type -eq 'page' } | Select-Object -First 1
+      # While opening, a second, empty page belongs to the browser that was started early.
+      $target = $list | Where-Object { $_.type -eq 'page' -and $_.title -eq 'AppUpdater' } | Select-Object -First 1
       if ($target) { break }
     } catch {}
   }
@@ -810,6 +842,32 @@ window.__errors = [];
     Save-Shot 'done-msix' '#done-sheet'
   }
 
+  Invoke-Flow 'Reading an installer in the background' {
+    # History answers from the UI thread, so its reply overtakes the installer only if that thread is free.
+    $pick = ConvertTo-Json $portableZip
+    Eval-Js "window.__msgs = []; send('browse-installer', { testPath: $pick }); send('get-history', {})" | Out-Null
+    Wait-Js "window.__msgs.indexOf('browse-installer-result') >= 0" 120
+    Assert ([bool](Eval-Js "window.__msgs.indexOf('history-data') >= 0 && window.__msgs.indexOf('history-data') < window.__msgs.indexOf('browse-installer-result')")) 'The window keeps answering while an installer is read'
+    Wait-Js "window.__msgs.indexOf('installer-winget-result') >= 0" 120
+
+    Invoke-Click '#reDrop'
+    # Clears the form from the page itself, the moment it hears that the read began.
+    Eval-Js @"
+window.__msgs = [];
+window.chrome.webview.addEventListener('message', function clear(e) {
+  if (e.data.type !== 'installer-reading') return;
+  window.chrome.webview.removeEventListener('message', clear);
+  setTimeout(function () { document.getElementById('reDrop').click(); });
+});
+send('browse-installer', { testPath: $pick });
+"@ | Out-Null
+    Wait-Js "window.__log.indexOf('cancel-inspection') >= 0"
+    Assert (-not (Eval-Js "document.getElementById('drop').classList.contains('reading')")) 'Clearing the form stops waiting for the file'
+    Start-Sleep -Seconds 4
+    Assert (-not (Eval-Js "window.__msgs.indexOf('browse-installer-result') >= 0 || !!window._selectedInstaller")) 'A file read for a cleared form is dropped'
+    Clear-AppFields
+  }
+
   $unexpected = [string](Eval-Js "window.__errors.filter(function (m) { return m !== 'Invalid application message.'; }).join(' | ')")
   Assert ($unexpected -eq '') "no unexpected error messages reached the page$(if ($unexpected) { ': ' + $unexpected })"
 
@@ -822,6 +880,16 @@ window.__errors = [];
   try { Eval-Js "send('close-window', {})" | Out-Null }
   catch { if (-not $proc.WaitForExit(15000)) { throw } }
   Assert ($proc.WaitForExit(15000)) "close-window exits the app"
+  Assert ($script:openingShots -gt 0) "The progress window was on screen while the app opened ($script:openingShots pictures)"
+
+  # A second launch finds WebView2 downloaded and its profile created, like every launch after the first.
+  for ($i = 0; $i -lt 60 -and (Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like "*$(Split-Path $testRoot -Leaf)*" }); $i++) { Start-Sleep -Milliseconds 500 }
+  $proc.Dispose()
+  $proc = Start-App
+  for ($i = 0; $i -lt 120 -and @(Get-OpenedLine).Count -lt 2 -and -not $proc.HasExited; $i++) { Start-Sleep -Milliseconds 500 }
+  $again = @(Get-OpenedLine)[1]
+  Assert ($again -and $again -notmatch 'failed') "The app opens a second time: $again"
+  if ($env:GITHUB_ACTIONS) { Write-Host "::notice title=Second launch::$again" }
 
 } catch {
   if ($env:GITHUB_ACTIONS) {
