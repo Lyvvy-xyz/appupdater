@@ -1429,7 +1429,13 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
     $('#toasts').appendChild(t);
     // Errors stay long enough to read, wait under the pointer, and go when clicked.
     const leave = () => { t.classList.add('out'); setTimeout(() => t.remove(), 320); };
-    if (isErr) { t.setAttribute('role', 'alert'); t.addEventListener('click', leave); t.querySelector('.life').addEventListener('animationend', leave); }
+    if (isErr) {
+      t.setAttribute('role', 'alert'); t.addEventListener('click', leave);
+      // A timer, because reduced motion ends the bar's animation at once.
+      let timer = setTimeout(leave, 12000);
+      t.addEventListener('mouseenter', () => clearTimeout(timer));
+      t.addEventListener('mouseleave', () => { clearTimeout(timer); timer = setTimeout(leave, 4000); });
+    }
     else setTimeout(leave, 4000);
   }
 
@@ -14273,7 +14279,8 @@ $__CoreText = @'
 |  $combinedError = Test-PSSyntaxErrors -Code $combinedScriptContent
 |  if ($combinedError) { throw "Generated endpoint script is invalid: $combinedError" }
 |  # Readable in the package. The leading '|' keeps a line of the script that starts with '@ from ending the here-string.
-|  $combinedText = $combinedScriptContent -replace '(?m)^', '|'
+|  # Characters outside ASCII are written as {u+00FC}: the script also travels through the Worker, which may not keep them.
+|  $combinedText = [regex]::Replace(($combinedScriptContent -replace '(?m)^', '|'), '[^\x00-\x7F]|\{(?=u\+)', { param($m) '{u+' + ([int][char]$m.Value).ToString('X4') + '}' })
 |
 |  $printerStagingBlock = ''
 |  if ($PackageKind -eq 'Printer') {
@@ -14347,6 +14354,7 @@ $__CoreText = @'
 |`$combinedContent = @'
 |$combinedText
 |'@ -replace '(?m)^\|', ''
+|`$combinedContent = [regex]::Replace(`$combinedContent, '\{u\+([0-9A-F]{4})\}', { param(`$m) [string][char][Convert]::ToInt32(`$m.Groups[1].Value, 16) })
 |`$combinedContent | Out-File `$AppScript -Encoding UTF8 -Force
 |Write-Host "  OK $AppID.ps1 written"
 |$printerStagingBlock
@@ -19597,6 +19605,7 @@ $_result.ok = $true
                     $config.Clear(); foreach ($key in @($newCfg.Keys)) { $config[$key] = $newCfg[$key] }
                     Send-ToPage $wv 'recovery-import-result' @{ ok = $true }
                     Send-ToPage $wv 'config-data' @{ orgName = $config.OrgName }
+                    Send-ToPage $wv 'licence-data' (Get-LicencePayload -Config $config)
                     Send-ToPage $wv 'fleet-data' (Get-FleetPayload -Config $config)
                   } catch {
                     Send-ToPage $wv 'recovery-import-result' @{ ok = $false; message = $_.Exception.Message }

@@ -48,6 +48,7 @@ Assert (-not $compiles.Count) 'Nothing on the main startup path compiles C#'
 $nativeSource = [regex]::Match($hostSource, '(?ms)^\$__nativeSource = @''\r?\n(.*?)\r?\n^''@').Groups[1].Value
 Add-Type -TypeDefinition $nativeSource
 Assert (('Native.Win32' -as [type]) -and ('WinCredManager' -as [type]) -and ('AppUpdater.Win32Drag' -as [type])) 'The one compile provides every native type'
+Assert ($hostSource -match "(?s)'recovery-import-result' @\{ ok = \`$true \}.{0,200}?'licence-data'") 'Restoring a recovery bundle refreshes the licence on the page'
 Assert ($hostSource -notmatch 'generated\.ps1') 'The engine runs from memory, not from a file in the temp folder'
 Assert ([regex]::Matches($hostSource, "(?s)'-NoProfile',\s*'-Sta'").Count -eq 2) 'Both elevation relaunches skip the PowerShell profile'
 $enginePath = Join-Path ([IO.Path]::GetTempPath()) 'AppUpdater.ps1'
@@ -461,17 +462,18 @@ try {
   $awkward = $form.Clone()
   $awkward.DisplayName = 'Cash $1 "Pro" O''Brien'
   $awkward.RegistryName = 'Cash $1 "Pro" O''Brien'
-  $awkward.ExpectedPublisher = "O'Brien Ltd"
+  $awkward.ExpectedPublisher = "O'Brien M$([char]0xFC)ller {u+0041} Ltd"
   $awkward.LaunchExe = 'C:\Program Files\O''Brien $(x) "q"\app.exe'
   $awkward.InstallerSHA256 = 'ab' * 32
   $online = @{ OfflineMode = $false; WorkerURL = 'https://worker.invalid'; ManifestToken = ''; OrgName = 'Test' }
   $onlineBuild = Invoke-HeadlessPackageBuild -Config $online -FormData $awkward -Profile @{}
   $deployText = Get-Content (Join-Path $onlineBuild.OutputDir 'Deploy-Example.ps1') -Raw
   Assert ($deployText -match '(?m)^\|\$ExpectedPublisher = ' -and $deployText -notmatch '[A-Za-z0-9+/]{400}') 'The deploy script carries the endpoint script as readable text'
-  $agentText = [regex]::Match($deployText, "(?s)\`$combinedContent = (@'\r?\n.*?\r?\n'@ -replace '[^']+', '')").Groups[1].Value
-  $agent = & ([scriptblock]::Create($agentText))
+  $agentText = [regex]::Match($deployText, '(?s)\$combinedContent = @''\r?\n.*?(?=\r?\n\$combinedContent \| Out-File)').Value
+  Assert ($agentText -and $agentText -notmatch '[^\x00-\x7F]') 'The embedded endpoint script is ASCII, so an upload cannot damage it'
+  $agent = & ([scriptblock]::Create("$agentText`n`$combinedContent"))
   Assert ($script:packagedErrors.Count -eq 0) "Packaged scripts parse with quotes and dollar signs in form values: $($script:packagedErrors -join '; ')"
-  Assert ($agent.Contains("`$ExpectedPublisher = 'O''Brien Ltd'") -and $agent.Contains('O''Brien `$(x) `"q`"\app.exe')) 'Form values are escaped in the endpoint script'
+  Assert ($agent.Contains("`$ExpectedPublisher = 'O''Brien M$([char]0xFC)ller {u+0041} Ltd'") -and $agent.Contains('O''Brien `$(x) `"q`"\app.exe')) 'Form values are escaped in the endpoint script'
   Assert ($agent -match 'ToUnixTimeSeconds' -and $agent -notmatch '\[double\]::Parse') 'Endpoint telemetry timestamps are UTC'
   $versionRead = $agent.IndexOf('$xmlVersion = ([string]$appEntry.Version)')
   Assert ($versionRead -ge 0 -and $versionRead -lt $agent.IndexOf('-not (ConvertTo-LooseVersion $xmlVersion)')) 'Manifest version is read before it is validated'
