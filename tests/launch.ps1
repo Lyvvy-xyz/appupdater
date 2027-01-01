@@ -158,7 +158,8 @@ try {
   # prompt, which nothing here could click.
   $policy = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
   $asked = (Get-ItemProperty $policy).ConsentPromptBehaviorAdmin
-  $secret = ConvertTo-SecureString ('Aa1!' + [guid]::NewGuid().ToString('N')) -AsPlainText -Force
+  $secret = New-Object Security.SecureString
+  ('Aa1!' + [guid]::NewGuid().ToString('N')).ToCharArray() | ForEach-Object { $secret.AppendChar($_) }
   New-LocalUser -Name 'launchtest' -Password $secret | Out-Null
   Add-LocalGroupMember -SID 'S-1-5-32-544' -Member 'launchtest'
   Set-ItemProperty $policy ConsentPromptBehaviorAdmin 0
