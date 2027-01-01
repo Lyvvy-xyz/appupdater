@@ -153,6 +153,33 @@ try {
   Assert (-not (Get-AppProcess | Where-Object { $_.ExecutablePath -like '*SysWOW64*' })) 'It runs in 64-bit PowerShell'
   Stop-App
 
+  Write-Host 'Opened normally by an administrator'
+  # A new administrator signs in with a filtered token, as people do with UAC on. Elevation is approved without the
+  # prompt, which nothing here could click.
+  $policy = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+  $asked = (Get-ItemProperty $policy).ConsentPromptBehaviorAdmin
+  $secret = ConvertTo-SecureString ('Aa1!' + [guid]::NewGuid().ToString('N')) -AsPlainText -Force
+  New-LocalUser -Name 'launchtest' -Password $secret | Out-Null
+  Add-LocalGroupMember -SID 'S-1-5-32-544' -Member 'launchtest'
+  Set-ItemProperty $policy ConsentPromptBehaviorAdmin 0
+  try {
+    $who = Join-Path $env:PUBLIC 'launch-who.txt'
+    $login = New-Object pscredential "$env:COMPUTERNAME\launchtest", $secret
+    $probe = "([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) | Set-Content '$who'"
+    Start-Process $powershell -Credential $login -WorkingDirectory $env:PUBLIC -Wait -ArgumentList "-NoProfile -Command $probe"
+    Assert ((Get-Content $who -Raw).Trim() -eq 'False') 'The account starts programs without administrator rights'
+    $before = Get-OpenedCount
+    Start-Process $powershell -Credential $login -WorkingDirectory $env:PUBLIC -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File $file"
+    Assert (Wait-Opened $before) 'AppUpdater gives itself administrator rights and opens'
+    $ran = @(Get-AppProcess | ForEach-Object CommandLine) -join ' | '
+    Assert ($ran -match '-Relaunched') 'The copy that opened is the elevated one'
+    Save-Screen 'self-elevated'
+  } finally {
+    Stop-App
+    Set-ItemProperty $policy ConsentPromptBehaviorAdmin $asked
+    Remove-LocalUser -Name 'launchtest'
+  }
+
   Write-Host 'Opened without administrator rights'
   $before = Get-OpenedCount
   & "$env:SystemRoot\System32\runas.exe" /trustlevel:0x20000 "$powershell -NoProfile -ExecutionPolicy Bypass -File \`"$HostPath\`"" | Out-Host
