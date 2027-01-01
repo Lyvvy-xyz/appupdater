@@ -118,3 +118,24 @@ jobs:
           name: click-test-screenshots
           path: ${{ runner.temp }}\click-test-shots
           if-no-files-found: ignore
+
+  # A machine AppUpdater has never run on, opened the ways people open it.
+  launch:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: First launch, PowerShell 7, 32-bit and no administrator rights
+        shell: powershell
+        run: |
+          Copy-Item -LiteralPath host.ps1 -Destination AppUpdater.ps1
+          try { .\tests\launch.ps1 -HostPath (Join-Path $PWD 'AppUpdater.ps1') -ShotDir "$env:RUNNER_TEMP\launch-shots" }
+          catch { Write-Host "::error::$($_.Exception.Message)%0A$($_.InvocationInfo.PositionMessage -replace "`r?`n", '%0A')"; exit 1 }
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launch-screenshots
+          path: ${{ runner.temp }}\launch-shots
+          if-no-files-found: ignore
