@@ -22,6 +22,7 @@ $script:passes = @()
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type -Namespace LaunchTest -Name Screen -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string className, string title);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
 '@
 
 function Assert($Condition, [string]$Message) {
@@ -181,13 +182,16 @@ try {
     Remove-LocalUser -Name 'launchtest'
   }
 
+  (New-Object -ComObject Shell.Application).MinimizeAll()
   Write-Host 'Opened without administrator rights'
   $before = Get-OpenedCount
   & "$env:SystemRoot\System32\runas.exe" /trustlevel:0x20000 "$powershell -NoProfile -ExecutionPolicy Bypass -File \`"$HostPath\`"" | Out-Host
   $opened = Wait-Opened $before 60
+  # The window exists a moment before it is drawn.
+  Start-Sleep -Seconds 2
   Save-Screen 'not-admin'
   # With UAC off, or an account Windows will not elevate, the right answer is a message and not a loop.
-  $told = Test-Window 'AppUpdater startup message'
+  $told = [LaunchTest.Screen]::IsWindowVisible([LaunchTest.Screen]::FindWindow([NullString]::Value, 'AppUpdater startup message'))
   $uac = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System').EnableLUA
   Write-Host "::notice title=Not admin::opened: $opened; message: $told; EnableLUA: $uac; copies running: $(@(Get-AppProcess).Count)"
   Assert ($opened -or $told) 'Without administrator rights AppUpdater asks for them and opens, or says why it cannot'
