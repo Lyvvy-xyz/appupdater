@@ -58,10 +58,7 @@ function Wait-Opened([int]$Before, [int]$Seconds = 90) {
   $clock = [Diagnostics.Stopwatch]::StartNew()
   while ($clock.Elapsed.TotalSeconds -lt $Seconds) {
     if ((Get-OpenedCount) -gt $Before) { return $true }
-    foreach ($title in 'AppUpdater could not open', 'AppUpdater') {
-      # The main window has the same title as the older message boxes, so only the dialog class counts.
-      if ([LaunchTest.Screen]::FindWindow('#32770', $title) -ne [IntPtr]::Zero) { return $false }
-    }
+    if (Test-Window 'AppUpdater startup message') { return $false }
     Start-Sleep -Milliseconds 300
   }
   return $false
@@ -107,6 +104,8 @@ try {
   Start-Process $powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $file"
   $sawProgress = $false
   for ($i = 0; $i -lt 100 -and -not $sawProgress; $i++) { $sawProgress = Test-Window 'AppUpdater is opening'; Start-Sleep -Milliseconds 100 }
+  Start-Sleep -Milliseconds 700
+  Save-Screen 'progress'
   Assert $sawProgress 'The progress window shows while AppUpdater opens'
   Assert (Wait-Opened $before 240) 'AppUpdater opens'
   Assert (Wait-Page $welcome) 'The first launch asks what AppUpdater will be used for'
@@ -129,6 +128,7 @@ try {
   $before = Get-OpenedCount
   Start-Process $powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File $file"
   Assert (Wait-Opened $before) 'AppUpdater opens a second time'
+  Assert (@(Get-ChildItem (Join-Path $data 'fonts') -Filter *.ttf).Count -eq 3) 'The startup windows have their fonts'
   Start-Sleep -Seconds 2
   Assert (-not (Invoke-PageScript "($welcome) || ($tour)")) 'The question and the tour do not come back'
   Stop-App
@@ -187,7 +187,7 @@ try {
   $opened = Wait-Opened $before 60
   Save-Screen 'not-admin'
   # With UAC off, or an account Windows will not elevate, the right answer is a message and not a loop.
-  $told = [LaunchTest.Screen]::FindWindow('#32770', 'AppUpdater could not open') -ne [IntPtr]::Zero
+  $told = Test-Window 'AppUpdater startup message'
   $uac = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System').EnableLUA
   Write-Host "::notice title=Not admin::opened: $opened; message: $told; EnableLUA: $uac; copies running: $(@(Get-AppProcess).Count)"
   Assert ($opened -or $told) 'Without administrator rights AppUpdater asks for them and opens, or says why it cannot'
