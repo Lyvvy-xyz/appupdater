@@ -50,7 +50,8 @@ Add-Type -TypeDefinition $nativeSource
 Assert (('Native.Win32' -as [type]) -and ('WinCredManager' -as [type]) -and ('AppUpdater.Win32Drag' -as [type])) 'The one compile provides every native type'
 Assert ($hostSource -match "(?s)'recovery-import-result' @\{ ok = \`$true \}.{0,200}?'licence-data'") 'Restoring a recovery bundle refreshes the licence on the page'
 Assert ($hostSource -notmatch 'generated\.ps1') 'The engine runs from memory, not from a file in the temp folder'
-Assert ([regex]::Matches($hostSource, "(?s)'-NoProfile',\s*'-Sta'").Count -eq 2) 'Both elevation relaunches skip the PowerShell profile'
+Assert ([regex]::Matches($hostSource, "(?s)'-NoProfile(',\s*')? ?-Sta").Count -eq 2) 'Both elevation relaunches skip the PowerShell profile'
+Assert ($hostSource -notmatch '(?m)^[^|\r\n]*Join-Path \$PSHOME') 'The elevation relaunch does not depend on which PowerShell opened the script'
 $enginePath = Join-Path ([IO.Path]::GetTempPath()) 'AppUpdater.ps1'
 $inMemory = [Management.Automation.Language.Parser]::ParseInput('param([switch]$LoadFunctionsOnly) function Get-Probe { $PSCommandPath }; if ($LoadFunctionsOnly) { return }; throw', $enginePath, [ref]$null, [ref]$null).GetScriptBlock()
 . $inMemory -LoadFunctionsOnly

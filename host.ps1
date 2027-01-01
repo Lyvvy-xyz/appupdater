@@ -1,7 +1,9 @@
 ﻿# AppUpdater - Copyright (c) 2026 Lyvvy-xyz. Licensed under the Business Source License 1.1.
 
 param(
-  [string]$Wv2AssemblyDir = (Join-Path $PSScriptRoot 'wv2')
+  [string]$Wv2AssemblyDir = (Join-Path $PSScriptRoot 'wv2'),
+  # Set on the copy started with administrator rights, so one that did not get them stops instead of starting another.
+  [switch]$Relaunched
 )
 $__UiHtml = @'
 <!DOCTYPE html>
@@ -4358,19 +4360,46 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
 
 '@
 
+# AppUpdater needs 64-bit Windows PowerShell with administrator rights. Started any other way, it opens itself again there.
 # APPUPDATER_NO_ELEVATE=1 skips elevation for unattended test runs.
-$__principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
-if (-not $__principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) -and $env:APPUPDATER_NO_ELEVATE -ne '1') {
-  $__args = @('-NoProfile', '-Sta', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"{0}"' -f $PSCommandPath))
-  try {
-    Start-Process (Join-Path $PSHOME 'powershell.exe') -Verb RunAs -ArgumentList ($__args -join ' ') -ErrorAction Stop
-    exit 0
-  } catch {
-    Add-Type -AssemblyName PresentationFramework
-    [System.Windows.MessageBox]::Show(
-      "AppUpdater needs administrator rights to build and test packages, and did not get them, so it has not opened.`n`n$($_.Exception.Message)`n`nOpen it again and choose Yes when Windows asks.",
-      'AppUpdater', 'OK', 'Warning') | Out-Null
+$__isAdmin = $env:APPUPDATER_NO_ELEVATE -eq '1' -or
+  ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+$__is32Bit = [Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess
+if (-not $__isAdmin -or $__is32Bit -or $PSVersionTable.PSEdition -eq 'Core') {
+  Add-Type -AssemblyName PresentationFramework
+  if (-not $PSCommandPath) {
+    [System.Windows.MessageBox]::Show('Save AppUpdater.ps1 to a folder first, then open it from there.', 'AppUpdater could not open', 'OK', 'Warning') | Out-Null
     exit 1
+  }
+  if ($Relaunched -and -not $__isAdmin) {
+    [System.Windows.MessageBox]::Show(
+      "Windows opened AppUpdater without administrator rights, which it needs to build and test packages.`n`nSign in with an administrator account, or ask whoever manages this PC.",
+      'AppUpdater could not open', 'OK', 'Warning') | Out-Null
+    exit 1
+  }
+  $__start = [Diagnostics.ProcessStartInfo]::new()
+  $__start.UseShellExecute = $true
+  $__start.Arguments = '-NoProfile -Sta -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}"' -f $PSCommandPath
+  if ($__is32Bit) {
+    # Sysnative exists only for 32-bit programs, so the elevation prompt cannot use it: the 64-bit copy asks instead.
+    $__start.FileName = Join-Path $env:SystemRoot 'Sysnative\WindowsPowerShell\v1.0\powershell.exe'
+  } else {
+    $__start.FileName = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $__start.Arguments += ' -Relaunched'
+    $__start.Verb = 'runas'
+  }
+  # Left in place, the PowerShell 7 module folders would be searched by Windows PowerShell too.
+  if ($PSVersionTable.PSEdition -eq 'Core') { [Environment]::SetEnvironmentVariable('PSModulePath', [NullString]::Value) }
+  while ($true) {
+    try { [void][Diagnostics.Process]::Start($__start); exit 0 }
+    catch {
+      $__reason = $_.Exception.GetBaseException()
+      # 1223: the prompt was answered No or closed.
+      $__text = if ($__reason.NativeErrorCode -eq 1223) { 'AppUpdater needs administrator rights to build and test packages, and the Windows prompt was not accepted.' }
+        else { "AppUpdater could not start with administrator rights.`n`n$($__reason.Message)" }
+      $__answer = [System.Windows.MessageBox]::Show("$__text`n`nTry again?", 'AppUpdater could not open', 'YesNo', 'Warning')
+      if ($__answer -ne 'Yes') { exit 1 }
+    }
   }
 }
 
@@ -4779,7 +4808,7 @@ $__CoreText = @'
 |$CF_API            = 'https://api.cloudflare.com/client/v4'
 |$WorkerName        = 'app-updater'
 |$KVNamespace       = 'APP_MANIFEST'
-|$global:Version    = '53.0.1'
+|$global:Version    = '53.0.2'
 |
 |# Fire-and-forget; never blocks startup.
 |$global:_relCheck = [hashtable]::Synchronized(@{ Latest=''; Newer=$false })
