@@ -137,48 +137,42 @@ jobs:
         shell: powershell
         run: |
           Add-Type -AssemblyName System.Drawing
-          foreach ($name in 'progress') {
-            $file = "$env:RUNNER_TEMP\launch-shots\$name.jpg"
-            if (-not (Test-Path $file)) { continue }
-            $full = [Drawing.Image]::FromFile($file)
-            $small = New-Object Drawing.Bitmap $full, 640, ([int]($full.Height * 640 / $full.Width))
-            $small.Save("$file.small.jpg", [Drawing.Imaging.ImageFormat]::Jpeg)
-            $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$file.small.jpg"))
-            for ($i = 0; $i * 4000 -lt $data.Length -and $i -lt 10; $i++) {
-              Write-Host "::notice title=$name $i::$($data.Substring($i * 4000, [Math]::Min(4000, $data.Length - $i * 4000)))"
-            }
+          $file = "$env:RUNNER_TEMP\launch-shots\progress.jpg"
+          if (-not (Test-Path $file)) { exit 0 }
+          $full = [Drawing.Bitmap]::FromFile($file)
+          $w = [Math]::Min(620, $full.Width); $h = [Math]::Min(380, $full.Height)
+          $part = $full.Clone((New-Object Drawing.Rectangle ([int](($full.Width - $w) / 2)), ([int](($full.Height - $h) / 2)), $w, $h), $full.PixelFormat)
+          $jpeg = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          foreach ($quality in 85, 70, 55, 40, 25) {
+            $with = New-Object Drawing.Imaging.EncoderParameters 1
+            $with.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), ([long]$quality)
+            $part.Save("$file.part.jpg", $jpeg, $with)
+            $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$file.part.jpg"))
+            if ($data.Length -le 36000) { break }
           }
-      - name: Picture of first-launch
-        if: always()
-        shell: powershell
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          foreach ($name in 'first-launch') {
-            $file = "$env:RUNNER_TEMP\launch-shots\$name.jpg"
-            if (-not (Test-Path $file)) { continue }
-            $full = [Drawing.Image]::FromFile($file)
-            $small = New-Object Drawing.Bitmap $full, 640, ([int]($full.Height * 640 / $full.Width))
-            $small.Save("$file.small.jpg", [Drawing.Imaging.ImageFormat]::Jpeg)
-            $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$file.small.jpg"))
-            for ($i = 0; $i * 4000 -lt $data.Length -and $i -lt 10; $i++) {
-              Write-Host "::notice title=$name $i::$($data.Substring($i * 4000, [Math]::Min(4000, $data.Length - $i * 4000)))"
-            }
+          for ($i = 0; $i * 4000 -lt $data.Length -and $i -lt 10; $i++) {
+            Write-Host "::notice title=progress $i::$($data.Substring($i * 4000, [Math]::Min(4000, $data.Length - $i * 4000)))"
           }
       - name: Picture of not-admin
         if: always()
         shell: powershell
         run: |
           Add-Type -AssemblyName System.Drawing
-          foreach ($name in 'not-admin') {
-            $file = "$env:RUNNER_TEMP\launch-shots\$name.jpg"
-            if (-not (Test-Path $file)) { continue }
-            $full = [Drawing.Image]::FromFile($file)
-            $small = New-Object Drawing.Bitmap $full, 640, ([int]($full.Height * 640 / $full.Width))
-            $small.Save("$file.small.jpg", [Drawing.Imaging.ImageFormat]::Jpeg)
-            $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$file.small.jpg"))
-            for ($i = 0; $i * 4000 -lt $data.Length -and $i -lt 10; $i++) {
-              Write-Host "::notice title=$name $i::$($data.Substring($i * 4000, [Math]::Min(4000, $data.Length - $i * 4000)))"
-            }
+          $file = "$env:RUNNER_TEMP\launch-shots\not-admin.jpg"
+          if (-not (Test-Path $file)) { exit 0 }
+          $full = [Drawing.Bitmap]::FromFile($file)
+          $w = [Math]::Min(620, $full.Width); $h = [Math]::Min(380, $full.Height)
+          $part = $full.Clone((New-Object Drawing.Rectangle ([int](($full.Width - $w) / 2)), ([int](($full.Height - $h) / 2)), $w, $h), $full.PixelFormat)
+          $jpeg = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          foreach ($quality in 85, 70, 55, 40, 25) {
+            $with = New-Object Drawing.Imaging.EncoderParameters 1
+            $with.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality), ([long]$quality)
+            $part.Save("$file.part.jpg", $jpeg, $with)
+            $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$file.part.jpg"))
+            if ($data.Length -le 36000) { break }
+          }
+          for ($i = 0; $i * 4000 -lt $data.Length -and $i -lt 10; $i++) {
+            Write-Host "::notice title=not-admin $i::$($data.Substring($i * 4000, [Math]::Min(4000, $data.Length - $i * 4000)))"
           }
       - name: Upload screenshots
         if: always()
