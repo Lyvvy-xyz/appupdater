@@ -17,6 +17,7 @@ $logFile = Join-Path $data 'AppUpdater.log'
 $configFile = Join-Path $data '.appupdater-config'
 $powershell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $script:fails = @()
+$script:passes = @()
 
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type -Namespace LaunchTest -Name Screen -MemberDefinition @'
@@ -24,7 +25,7 @@ Add-Type -Namespace LaunchTest -Name Screen -MemberDefinition @'
 '@
 
 function Assert($Condition, [string]$Message) {
-  if ($Condition) { Write-Host "  PASS $Message" -ForegroundColor Green; return }
+  if ($Condition) { Write-Host "  PASS $Message" -ForegroundColor Green; $script:passes += $Message; return }
   Write-Host "  FAIL $Message" -ForegroundColor Red
   if ($env:GITHUB_ACTIONS) { Write-Host "::error title=Launch test::$Message" }
   $script:fails += $Message
@@ -80,7 +81,8 @@ function Invoke-PageScript([string]$Script) {
       $part = $socket.ReceiveAsync((New-Object ArraySegment[byte] -ArgumentList @(, $buffer)), $none).GetAwaiter().GetResult()
       $text += [Text.Encoding]::UTF8.GetString($buffer, 0, $part.Count)
     } until ($part.EndOfMessage)
-    return ($text | ConvertFrom-Json).result.result.value
+    # A script that returns nothing has no value property.
+    return ($text | ConvertFrom-Json).result.result | Select-Object -ExpandProperty value -ErrorAction SilentlyContinue
   } finally { $socket.Dispose() }
 }
 function Wait-Page([string]$Script, [int]$Seconds = 15) {
@@ -161,6 +163,7 @@ try {
 } finally {
   Stop-App
   $env:APPUPDATER_DEBUG_PORT = $originalPort
+  if ($env:GITHUB_ACTIONS) { Write-Host "::notice title=Launch checks passed::$($script:passes -join '%0A')" }
 }
 if ($script:fails) { Write-Host "$($script:fails.Count) launch check(s) FAILED" -ForegroundColor Red; exit 1 }
 Write-Host 'All launch checks passed' -ForegroundColor Green
