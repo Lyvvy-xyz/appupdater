@@ -71,10 +71,11 @@ function Invoke-PageScript([string]$Script) {
   $socket = New-Object Net.WebSockets.ClientWebSocket
   $none = [Threading.CancellationToken]::None
   try {
-    $socket.ConnectAsync([Uri]$page.webSocketDebuggerUrl, $none).GetAwaiter().GetResult()
+    # Cast away: Windows PowerShell returns an object from a wait that has no result.
+    [void]$socket.ConnectAsync([Uri]$page.webSocketDebuggerUrl, $none).GetAwaiter().GetResult()
     $body = @{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $Script; returnByValue = $true } } | ConvertTo-Json -Compress -Depth 5
     $bytes = [Text.Encoding]::UTF8.GetBytes($body)
-    $socket.SendAsync((New-Object ArraySegment[byte] -ArgumentList @(, $bytes)), 'Text', $true, $none).GetAwaiter().GetResult()
+    [void]$socket.SendAsync((New-Object ArraySegment[byte] -ArgumentList @(, $bytes)), 'Text', $true, $none).GetAwaiter().GetResult()
     $buffer = New-Object byte[] 65536
     $text = ''
     do {
@@ -110,6 +111,8 @@ try {
   Assert (Wait-Opened $before 240) 'AppUpdater opens'
   Assert (Wait-Page $welcome) 'The first launch asks what AppUpdater will be used for'
   Assert (-not (Test-Window 'AppUpdater is opening')) 'The progress window is gone when the question shows'
+  Assert ((Invoke-PageScript '1 === 2') -eq $false) 'A page check can fail'
+  Assert (-not (Invoke-PageScript $tour)) 'The tour waits for the answer'
   Save-Screen 'first-launch'
   [void](Invoke-PageScript "document.querySelector('#ui-dlg [data-ui=cancel]').click()")
   Assert (Wait-Page $tour) 'The guided tour starts after the question'
@@ -119,6 +122,7 @@ try {
     if ((Test-Path -LiteralPath $configFile) -and (Get-Content -LiteralPath $configFile -Raw) -match '"OnboardingSeen":\s*true') { break }
     Start-Sleep -Milliseconds 250
   }
+  Assert ((Get-Content -LiteralPath $configFile -Raw) -match '"OnboardingSeen":\s*true') 'Finishing the tour is saved'
   Stop-App
 
   Write-Host 'Second launch'
@@ -161,9 +165,9 @@ try {
   Assert ($opened -or $told) 'Without administrator rights AppUpdater asks for them and opens, or says why it cannot'
   Assert (@(Get-AppProcess).Count -le 1) 'Only one copy is left running'
 } finally {
+  if ($env:GITHUB_ACTIONS) { Write-Host "::notice title=Launch checks passed::$($script:passes -join '%0A')" }
   Stop-App
   $env:APPUPDATER_DEBUG_PORT = $originalPort
-  if ($env:GITHUB_ACTIONS) { Write-Host "::notice title=Launch checks passed::$($script:passes -join '%0A')" }
 }
 if ($script:fails) { Write-Host "$($script:fails.Count) launch check(s) FAILED" -ForegroundColor Red; exit 1 }
 Write-Host 'All launch checks passed' -ForegroundColor Green
